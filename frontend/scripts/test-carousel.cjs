@@ -547,6 +547,43 @@ test("shared background controls expose image sizing, position, opacity, replace
   }
 });
 
+test("stepped Reel camera holds frames independently of the MP4 rate and restarts after each pause", () => {
+  const { makeReel, layersAt, duration } = load(path.join(root, "components/tools/reel-motion.ts"));
+  const reel = makeReel(["a", "b", "c"]);
+  for (const fps of [30, 60]) {
+    for (const motionFps of [3, 5, 6, 10, 15]) {
+      const settings = { ...reel, fps, motionFps, pause: .15 };
+      const time = settings.seconds + settings.pause * 2;
+      const hold = fps / motionFps;
+      for (let frame = 0; frame < hold; frame++) {
+        assert.deepEqual(layersAt(settings, time + frame / fps), layersAt(settings, time));
+      }
+      assert.notDeepEqual(layersAt(settings, time + hold / fps), layersAt(settings, time));
+      assert.equal(duration(settings), 5.25);
+    }
+  }
+  assert.notDeepEqual(layersAt({ ...reel, motionFps: 0 }, .01), layersAt(reel, 0));
+});
+
+test("Reel camera keeps nested corners aligned and returns to the first photo only when looping", () => {
+  const { makeReel, duration, layersAt, validReel } = load(path.join(root, "components/tools/reel-motion.ts"));
+  const urls = ["a", "b", "c"];
+  const reel = makeReel(urls);
+  assert.ok(validReel(reel, urls));
+  assert.ok(!validReel({ ...reel, motionFps: 99 }, urls));
+  const start = layersAt(reel, 0);
+  const end = layersAt(reel, duration(reel));
+  for (const [i, layer] of start.entries()) {
+    assert.equal(layer.index, end[i].index);
+    for (const key of ["size", "left", "top"]) assert.ok(Math.abs(layer[key] - end[i][key]) < 1e-8);
+  }
+  const single = { ...reel, loop: false };
+  assert.equal(layersAt(single, 0).length, 1);
+  const final = layersAt(single, duration(single));
+  assert.deepEqual(final.map(layer => layer.index), [2, 1, 0]);
+  assert.ok(final[1].left < .1 && final[2].left > final[1].left);
+});
+
 test("profile grid covers the selected dimensions, pans and zooms inside the image", () => {
   const { gridCrop } = load(path.join(root, "components/tools/geometry.ts"));
   const grid = { rows: 3, height: 1080, x: 50, y: 50, zoom: 100 };
