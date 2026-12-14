@@ -23,6 +23,7 @@ import {
 } from "./carousel-story-templates";
 
 const TEMPLATE_CATEGORIES: CarouselStoryCategory[] = [
+  "New Year",
   "Travel / Journey",
   "Photography",
   "Creator",
@@ -66,10 +67,8 @@ export function CarouselTemplatePicker({ open, previewPhotos, previewStyle, onCl
   return (
     <div
       className="fixed inset-0 z-[70] flex items-end justify-center bg-brand-ink/45 p-0 backdrop-blur-[1px] md:items-center md:p-6"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
     >
+      <button type="button" tabIndex={-1} aria-label="Dismiss template picker" className="absolute inset-0" onClick={onClose} />
       <section
         ref={dialogRef}
         tabIndex={-1}
@@ -79,7 +78,7 @@ export function CarouselTemplatePicker({ open, previewPhotos, previewStyle, onCl
         onKeyDown={(event) => {
           if (event.key === "Escape") onClose();
         }}
-        className="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-brand-border bg-brand-paper shadow-lg md:rounded-lg"
+        className="relative flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-brand-border bg-brand-paper shadow-lg md:rounded-lg"
       >
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-brand-border px-5 py-4 sm:px-7 sm:py-5">
           <div>
@@ -102,7 +101,7 @@ export function CarouselTemplatePicker({ open, previewPhotos, previewStyle, onCl
         </header>
 
         <div className="shrink-0 px-5 pt-3 sm:px-7">
-          <nav role="tablist" aria-label="Template categories" className="flex flex-wrap gap-1 border-b border-brand-border">
+          <div role="tablist" aria-label="Template categories" className="flex flex-wrap gap-1 border-b border-brand-border">
             {TEMPLATE_CATEGORIES.map((item) => (
               <button
                 key={item}
@@ -125,7 +124,7 @@ export function CarouselTemplatePicker({ open, previewPhotos, previewStyle, onCl
                 {category === item && <span className="absolute inset-x-2 -bottom-px h-0.5 bg-brand-accent sm:inset-x-3" />}
               </button>
             ))}
-          </nav>
+          </div>
         </div>
 
         <div
@@ -215,22 +214,24 @@ function TemplateCard({
   );
 }
 
-function TemplatePreview({
+export function TemplatePreview({
   template,
   previewPhotos,
   previewStyle,
   complete = false,
+  gallery = false,
 }: {
   template: CarouselStoryTemplateDefinition;
   previewPhotos: Photo[];
   previewStyle: CollageStyle;
   complete?: boolean;
+  gallery?: boolean;
 }) {
   const previewSlides = complete ? template.slides : template.slides.slice(0, 3);
   let photoOffset = 0;
 
   return (
-    <div aria-hidden="true" className={`flex min-h-[112px] items-start gap-2 py-2 ${complete ? "overflow-x-auto" : "justify-center overflow-hidden border-b border-brand-border"}`}>
+    <div aria-hidden={gallery && complete ? undefined : true} className={gallery ? (complete ? "rw-sequence" : "rw-triptych") : `flex min-h-[112px] items-start gap-2 py-2 ${complete ? "overflow-x-auto" : "justify-center overflow-hidden border-b border-brand-border"}`}>
       {previewSlides.map((storySlide, index) => {
         const storyLayout = CAROUSEL_STORY_LAYOUTS.find((candidate) => candidate.id === storySlide.layoutId);
         const photoLayout = resolveCreativeLayout(storyLayout?.photoLayoutId);
@@ -244,7 +245,7 @@ function TemplatePreview({
           slotAssignments: Object.fromEntries(
             slidePhotos.map((photo, photoIndex) => [photoIndex, photo.id])
           ),
-          canvasFormatId: storyLayout.formatId,
+          canvasFormatId: gallery ? "portrait" : storyLayout.formatId,
           selectedLayoutId: storyLayout.photoLayoutId,
           elements: [],
           collageStyle: { ...DEFAULT_COLLAGE_STYLE, ...previewStyle, backgroundColor: storyLayout.backgroundColor },
@@ -268,15 +269,16 @@ function TemplatePreview({
           >
             <CarouselSlideArtwork
               slide={themeCarouselSlide(previewState, getCarouselTheme(template.themeId ?? "redwell")!, true)}
-              maxWidth={complete ? 92 : 60}
-              maxHeight={complete ? 115 : 75}
+              fitContainer={gallery}
+              maxWidth={gallery ? (complete ? 228 : 165) : complete ? 92 : 60}
+              maxHeight={gallery ? 285 : complete ? 115 : 75}
               className="rounded-none shadow-none"
             />
             {complete && <span className="mt-1 block text-[10px] text-brand-muted">{index + 1} · {getCarouselSlideRole(storySlide.type)}</span>}
           </div>
         );
       })}
-      {template.slides.length > previewSlides.length && (
+      {!gallery && template.slides.length > previewSlides.length && (
         <span className="pb-2 text-[9px] font-medium tracking-wide text-brand-muted/70">+{template.slides.length - previewSlides.length}</span>
       )}
     </div>

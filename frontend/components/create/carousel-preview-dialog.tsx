@@ -21,11 +21,13 @@ export function CarouselPreviewDialog({ carousel, onClose, onEdit }: CarouselPre
   const [overview, setOverview] = useState(false);
   const dialogRef = useDialogFocus(true, onClose);
   const [stageSize, setStageSize] = useState({ width: 1, height: 1 });
+  const swipe = useRef(0);
   const stageRef = useRef<HTMLDivElement>(null);
   const activeIndex = Math.max(0, slides.findIndex((slide) => slide.id === previewSlideId));
   const activeSlide = slides[activeIndex] ?? slides[0];
   const format = CANVAS_FORMATS.find((candidate) => candidate.id === activeSlide?.canvasFormatId) ?? CANVAS_FORMATS[0];
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Switching overview remounts the measured stage.
   useEffect(() => {
     if (dialogRef.current && !dialogRef.current.contains(document.activeElement)) dialogRef.current.focus();
     const stage = stageRef.current;
@@ -48,6 +50,7 @@ export function CarouselPreviewDialog({ carousel, onClose, onEdit }: CarouselPre
   };
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: The backdrop handles outside clicks and bubbled keyboard events from the dialog.
     <div
       className="fixed inset-0 z-[80] flex items-center justify-center bg-brand-ink/85 p-3 backdrop-blur-sm sm:p-6"
       onClick={(event) => {
@@ -119,6 +122,11 @@ export function CarouselPreviewDialog({ carousel, onClose, onEdit }: CarouselPre
         </div> : <div className="flex min-h-0 flex-1 overflow-hidden bg-brand-neutral p-3 sm:p-5">
           <div
             ref={stageRef}
+            onTouchStart={event => { swipe.current = event.touches[0].clientX; }}
+            onTouchEnd={event => {
+              const delta = swipe.current - event.changedTouches[0].clientX;
+              if (!overview && Math.abs(delta) > 45) selectOffset(Math.sign(delta));
+            }}
             className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden"
           >
             <CarouselSlideArtwork
@@ -132,7 +140,7 @@ export function CarouselPreviewDialog({ carousel, onClose, onEdit }: CarouselPre
         </div>}
 
         <footer className="shrink-0 border-t border-brand-border bg-brand-surface px-3 py-3 sm:px-6">
-          {!overview && <div className="mx-auto flex max-w-full items-start gap-2 overflow-x-auto pb-1" aria-label="Preview slide sequence">
+          {!overview && <nav className="mx-auto flex max-w-full items-start gap-2 overflow-x-auto pb-1" aria-label="Preview slide sequence">
             {slides.map((slide, index) => {
               const slideFormat = CANVAS_FORMATS.find((candidate) => candidate.id === slide.canvasFormatId) ?? CANVAS_FORMATS[0];
               const title = getCarouselSlideTitle(slide);
@@ -163,7 +171,7 @@ export function CarouselPreviewDialog({ carousel, onClose, onEdit }: CarouselPre
                 </button>
               );
             })}
-          </div>}
+          </nav>}
           <button type="button" onClick={() => onEdit(activeSlide.id)} className="mb-2 h-9 w-full rounded border border-brand-border text-xs font-semibold hover:bg-brand-neutral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent sm:hidden">Edit slide {activeIndex + 1}</button>
           <p className="mt-1 text-center text-[10px] text-brand-muted/70">Use ← and → to review the sequence · {format.name}</p>
         </footer>

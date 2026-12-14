@@ -1,6 +1,8 @@
 "use client";
 
+import { IconBrandInstagram, IconCheck, IconChevronDown } from "@tabler/icons-react";
 import { resolveCreativeLayout } from "./carousel-composition";
+import { cardStyle, newYearCard } from "@/types/new-year";
 
 import type { CSSProperties } from "react";
 import { useMemo, useState } from "react";
@@ -71,13 +73,13 @@ export function LayoutPicker({
   onSelectStoryLayout,
   previewFormat = CANVAS_FORMATS[0],
 }: LayoutPickerProps) {
-  const [filter, setFilter] = useState("Featured");
+  const [filter, setFilter] = useState(isCollage ? "All" : "Featured");
   const [countFilter, setCountFilter] = useState("all");
   const [carouselCategory, setCarouselCategory] = useState<CarouselStoryLayoutCategory>("Featured");
   const [carouselView, setCarouselView] = useState<"story" | "photos">("story");
-  const carouselTabs = isCarousel && <div className="mb-4 flex gap-1 border-b border-brand-border pb-2" role="group" aria-label="Composition type">{(["story", "photos"] as const).map((view) => <button key={view} type="button" aria-pressed={carouselView === view} onClick={() => setCarouselView(view)} className={`h-9 whitespace-nowrap rounded px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent ${carouselView === view ? "bg-brand-ink text-brand-surface" : "text-brand-muted hover:bg-brand-neutral"}`}>{view === "story" ? "Story compositions" : "Photo layouts"}</button>)}</div>;
+  const carouselTabs = isCarousel && <fieldset className="mb-4 flex gap-1 border-b border-brand-border pb-2" aria-label="Composition type">{(["story", "photos"] as const).map((view) => <button key={view} type="button" aria-pressed={carouselView === view} onClick={() => setCarouselView(view)} className={`h-9 whitespace-nowrap rounded px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent ${carouselView === view ? "bg-brand-ink text-brand-surface" : "text-brand-muted hover:bg-brand-neutral"}`}>{view === "story" ? "Story compositions" : "Photo layouts"}</button>)}</fieldset>;
   const isPhotoComposition = isCollage || isCarousel;
-  const filters = ["Featured", "All", "Hero", "Grid", "Editorial", "Creative"];
+  const filters = ["All", ...(isCollage ? ["New Year"] : []), "Instagram", "Featured", "Hero", "Grid", "Editorial", "Creative"];
   const carouselLayouts = useMemo(
     () => carouselStoryLayouts.filter((layout) => layout.category === carouselCategory),
     [carouselCategory, carouselStoryLayouts]
@@ -88,9 +90,16 @@ export function LayoutPicker({
       : availableLayouts.filter((layout) => layout.photoCount === photoCount || layout.id === selectedLayoutId);
     if (!isCollage && !isCarousel) return compatibleLayouts;
 
-    return compatibleLayouts.filter((layout) =>
+    const results = compatibleLayouts.filter((layout) =>
+      (isCollage || !newYearCard(layout.id)) &&
       (countFilter === "all" || layout.photoCount === Number(countFilter)) && matchesFilter(layout, filter)
     );
+    if (isCollage) {
+      const distance = (layout: LayoutDefinition) => photoCount > 0 ? Math.abs(layout.photoCount - photoCount) : 0;
+      results.sort((a, b) => distance(a) - distance(b) ||
+        Number(matchesFilter(b, "Instagram")) - Number(matchesFilter(a, "Instagram")));
+    }
+    return results;
   }, [availableLayouts, countFilter, filter, isCollage, isCarousel, photoCount, selectedLayoutId]);
 
   if (isCarousel && carouselView === "story") {
@@ -180,51 +189,44 @@ export function LayoutPicker({
         : "absolute bottom-20 right-3 z-30 w-[calc(100%-1.5rem)] rounded-lg border border-brand-border bg-brand-surface p-3 shadow-md md:bottom-4 md:right-4 md:w-auto md:max-w-[min(560px,calc(100%-2rem))]"}
     >
       {carouselTabs}
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <div className="flex min-w-0 items-baseline gap-2">
-          {!isPhotoComposition && <h2 className="text-xs font-semibold uppercase tracking-wide text-brand-ink">Layouts</h2>}
-        </div>
-        <p className="text-[11px] text-brand-muted">
-          {isPhotoComposition ? `${layouts.length} compositions` : `${photoCount} ${photoCount === 1 ? "photo" : "photos"}`}
-        </p>
-      </div>
-
-      {isPhotoComposition && (
-        <>
-        <p className="mb-4 text-xs leading-relaxed text-brand-muted">Choose a composition, then fill its slots. Switching layouts keeps your uploaded photos.</p>
-        <label className="mb-3 flex items-center justify-between gap-3 text-xs font-medium text-brand-ink">
-          Photo slots
-          <select value={countFilter} onChange={(event) => setCountFilter(event.target.value)} className="h-9 min-w-0 rounded-md border border-brand-border bg-brand-surface px-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent">
-            <option value="all">Any number</option>
-            {[...new Set(availableLayouts.map((layout) => layout.photoCount))].sort((a, b) => a - b).map((count) => (
-              <option key={count} value={count}>{count} {count === 1 ? "photo" : "photos"}</option>
-            ))}
-          </select>
-        </label>
-        <nav aria-label={isCollage ? "Filter collage layouts" : "Filter photo layouts"} className="mb-4 flex flex-wrap gap-1.5">
-          {filters.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={filter === option}
-              onClick={() => setFilter(option)}
-              className={`min-h-8 shrink-0 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent ${filter === option ? "bg-brand-ink text-brand-surface" : "bg-brand-neutral text-brand-muted hover:bg-brand-border"}`}
-            >
-              {option}
-            </button>
-          ))}
-        </nav>
-        {selectedLayoutId && <p className="mb-3 border-l-2 border-brand-accent pl-2 text-[11px] leading-relaxed text-brand-muted">Current: {availableLayouts.find((layout) => layout.id === selectedLayoutId)?.name ?? "Custom layout"}</p>}
-        {previewPhotos.length === 0 && <p className="mb-3 text-[11px] text-brand-muted">Numbers mark photo slots. Upload photos to see them in these layouts.</p>}
-        </>
+      {isCollage && (
+        <button className="year-collection" type="button" aria-pressed={filter === "New Year"}
+          onClick={() => {
+            setFilter(filter === "New Year" ? "All" : "New Year");
+            setCountFilter("all");
+          }}>
+          <span>New Year ’27</span>
+          {filter === "New Year" ? "All layouts" : "View cards →"}
+        </button>
       )}
-
+      {isPhotoComposition ? (
+        <div className="layout-filters">
+          <label className="studio-select">
+            <select aria-label="Photo slots" value={countFilter} onChange={event => setCountFilter(event.target.value)}>
+              <option value="all">All counts</option>
+              {[...new Set(availableLayouts.map(layout => layout.photoCount))].sort((a,b)=>a-b).map(count => (
+                <option key={count} value={count}>{count} {count === 1 ? "photo" : "photos"}</option>
+              ))}
+            </select>
+            <IconChevronDown size={14} />
+          </label>
+          <label className="studio-select">
+            <select aria-label="Layout style" value={filter} onChange={event => setFilter(event.target.value)}>
+              {filters.map(option => <option key={option} value={option}>{option === "All" ? "All styles" : option}</option>)}
+            </select>
+            <IconChevronDown size={14} />
+          </label>
+        </div>
+      ) : <h2 className="mb-3 text-sm font-semibold">Layouts · {photoCount} photos</h2>}
       <div
-        className={embedded ? "grid min-w-0 gap-2" : "flex snap-x gap-2 overflow-x-auto pb-1"}
-        style={embedded ? { gridTemplateColumns: `repeat(auto-fill, minmax(${isPhotoComposition ? 120 : 76}px, 1fr))` } : undefined}
+        className={embedded ? "layout-previews grid min-w-0" : "flex snap-x gap-2 overflow-x-auto pb-1"}
+        style={embedded ? { gridTemplateColumns: `repeat(auto-fill, minmax(${isPhotoComposition ? 104 : 76}px, 1fr))` } : undefined}
       >
         {layouts.map((layout) => {
           const isSelected = layout.id === selectedLayoutId;
+          const card = newYearCard(layout.id);
+          const style = carouselStyle && isCollage
+            ? cardStyle(carouselStyle, newYearCard(selectedLayoutId), card) : carouselStyle;
           const tightestCell = Math.min(...layout.cells.map((cell) => Math.min(cell.width * previewFormat.width, cell.height * previewFormat.height)));
           const renderedSpacing = Math.min(carouselStyle?.spacing ?? DEFAULT_COLLAGE_STYLE.spacing, Math.max(0, tightestCell - 2));
           const heroIndex = layout.cells.reduce((largest, cell, index, cells) => {
@@ -240,15 +242,20 @@ export function LayoutPicker({
               onClick={() => onSelect(layout.id)}
               aria-pressed={isSelected}
               aria-label={`Use ${layout.name} layout, ${layout.photoCount} photo ${layout.photoCount === 1 ? "slot" : "slots"}`}
-              className={`${embedded ? "min-w-0" : isPhotoComposition ? "w-36 shrink-0 snap-start" : "w-[88px] shrink-0 snap-start"} rounded-md border p-2 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent ${
-                isSelected
-                  ? "border-brand-accent bg-brand-accent-soft ring-1 ring-brand-accent"
-                  : "border-brand-border bg-brand-surface hover:border-brand-muted/50"
-              }`}
+              className={embedded ? "layout-option" : "layout-option w-36 shrink-0 snap-start"}
             >
-              <span className={isPhotoComposition ? "flex h-36 items-center justify-center overflow-hidden rounded-sm bg-brand-neutral p-2" : "block"}>
-              <span className={`relative block min-w-0 overflow-hidden border border-brand-border ${isPhotoComposition ? "shadow-sm" : "aspect-[4/3] rounded bg-brand-surface"}`} style={isPhotoComposition ? { width: `min(100%, ${128 * previewFormat.ratio}px)`, aspectRatio: previewFormat.ratio, backgroundColor: carouselStyle?.backgroundColor ?? "var(--rw-surface)" } : undefined}>
-                {isPhotoComposition && carouselStyle && <CanvasBackground style={carouselStyle} width={previewFormat.width} height={previewFormat.height} />}
+              <span className={isPhotoComposition ? "layout-sample" : "block"}>
+              <span className={`relative block min-w-0 overflow-hidden border border-brand-border ${isPhotoComposition ? "shadow-sm" : "aspect-[4/3] rounded bg-brand-surface"}`} style={isPhotoComposition ? { width: `min(100%, ${132 * previewFormat.ratio}px)`, aspectRatio: previewFormat.ratio, containerType: "inline-size", backgroundColor: style?.backgroundColor ?? "var(--rw-surface)" } : undefined}>
+                {isPhotoComposition && style && <CanvasBackground style={style} width={previewFormat.width} height={previewFormat.height} />}
+                {card?.captions.map(item => (
+                  <span key={item.id} className="absolute text-center" style={{
+                    top: `${item.y * 100}%`, left: `${item.x * 100}%`, width: `${item.width * 100}%`,
+                    fontFamily: item.fontFamily === "serif" ? "Georgia, serif" : "system-ui",
+                    fontWeight: item.fontWeight, fontSize: `${100 * item.fontSize / previewFormat.width}cqw`,
+                    lineHeight: item.lineHeight, color: item.color,
+                    letterSpacing: `${100 * item.letterSpacing / previewFormat.width}cqw`,
+                  }}>{item.text}</span>
+                ))}
                 {layout.cells
                   .map((cell, index) => ({ cell, index }))
                   .sort((first, second) =>
@@ -313,13 +320,14 @@ export function LayoutPicker({
                 })}
               </span>
               </span>
-              <span className="mt-2 block truncate text-xs font-semibold capitalize text-brand-ink" title={layout.name}>
-                {shortLayoutName(layout.name)}
+              <span className="layout-caption">
+                <span title={layout.name}>{shortLayoutName(layout.name)}</span>
+                <span className="inline-flex items-center gap-1">
+                  {matchesFilter(layout, "Instagram") && <IconBrandInstagram size={13} aria-label="Instagram" />}
+                  {layout.photoCount}
+                </span>
               </span>
-              <span className="mt-1 flex items-center justify-between gap-1 text-[10px] text-brand-muted">
-                <span>{layout.photoCount} {layout.photoCount === 1 ? "slot" : "slots"}</span>
-                {isSelected && <span className="font-semibold text-brand-accent-hover">Selected</span>}
-              </span>
+              {isSelected && <span className="layout-check"><IconCheck size={13} stroke={3} /></span>}
             </button>
           );
         })}
@@ -383,6 +391,7 @@ function createCarouselLayoutPreview(
 
 function matchesFilter(layout: LayoutDefinition, filter: string) {
   if (filter === "All") return true;
+  if (filter === "Instagram" || filter === "New Year") return layout.categories?.includes(filter) ?? false;
   if (layout.categories) return layout.categories.some((category) => category === filter);
   const id = layout.id.toLowerCase();
   const name = layout.name.toLowerCase();

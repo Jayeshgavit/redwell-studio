@@ -6,7 +6,7 @@ const siteOrigin = getSiteOrigin();
 
 export const metadata: Metadata = {
   title: "Redwell Studio",
-  description: "Create photo collages in your browser with layouts, text, and simple design tools.",
+  description: "Make collages, Instagram carousels and profile grids privately in your browser.",
   ...(siteOrigin ? { metadataBase: new URL(siteOrigin) } : {}),
 };
 

@@ -18,7 +18,7 @@ export default function TermsPage() {
   const email = getContactEmail();
   return <InformationPage title="Terms of Use" intro="Practical terms for creating with Redwell Studio and understanding the limits of a free browser-based tool." path="/terms" contents={contents}>
     <LegalReviewNotice />
-    <p>Last updated: <time dateTime="2026-10-06">6 October 2026</time>.</p>
+    <p>Last updated: <time dateTime="2026-12-13">13 December 2026</time>.</p>
 
     <section id="service"><h2>Service and acceptance.</h2>
       <p>Redwell Studio is developed and operated by Jayesh Gavit. It provides free browser-based Collage and Carousel tools with layouts, photo adjustments, text, elements, preview, and downloads. There are currently no accounts, subscriptions, checkout, or cloud project storage.</p>
@@ -48,7 +48,7 @@ export default function TermsPage() {
     </section>
 
     <section id="limits"><h2>Exports and availability.</h2>
-      <p>Projects and history are kept in the active browser session. Workspace preferences do not save artwork. There is no persistent project archive or cloud backup, so export before refreshing, closing the editor, or navigating away. The operator cannot recover a project that the service never stored.</p>
+      <p>The three tool pages save local drafts when browser storage is available. The separate /create workspace and undo history are session-only. There is no cloud backup. Keep your original files and exports. The operator cannot recover a project that the service never stored.</p>
       <p>Exports are finished image files, or a ZIP of Carousel images, rather than editable project files. Check the result, resolution, cropping, text, and rights before printing, publishing, or relying on it. Sharing or publishing downloaded work is your responsibility.</p>
       <p>Performance and format support depend on your browser, device, and memory. The operator may change, suspend, or discontinue features or the service, subject to applicable law. Uninterrupted availability, recovery, and a particular creative result are not guaranteed.</p>
     </section>

@@ -3,7 +3,8 @@
 import { resolveCreativeLayout } from "./carousel-composition";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { IconPalette, IconChevronDown, IconLayoutCollage } from "@tabler/icons-react";
+import "./studio.css";
+import { IconCrop, IconPalette, IconChevronDown, IconLayoutCollage } from "@tabler/icons-react";
 import { TopBar } from "./top-bar";
 import { Toolbar } from "./toolbar";
 import { PhotoToolbar, type PhotoToolbarHandle } from "./photo-toolbar";
@@ -27,7 +28,7 @@ import { CarouselPreviewDialog } from "./carousel-preview-dialog";
 import { CarouselStoryCopy } from "./carousel-story-copy";
 import { CAROUSEL_STORY_LAYOUTS } from "./carousel-story-templates";
 import { PhotoProvider, usePhotos, type HistoryBehavior } from "./photo-context";
-import { CANVAS_FORMATS, COLLAGE_LAYOUTS, DEFAULT_COLLAGE_STYLE, EDITOR_TOOLS, type CarouselSlide, type CollageStyle, type DocumentMode, type EditorTool } from "@/types/editor";
+import { CANVAS_FORMATS, COLLAGE_LAYOUTS, DEFAULT_COLLAGE_STYLE, EDITOR_TOOLS, getDefaultLayout, type CarouselSlide, type CollageStyle, type DocumentMode, type EditorTool } from "@/types/editor";
 import type { CanvasElement, CarouselStoryTextItem } from "@/types/editor";
 import { getArtworkImageSources, getArtworkLayerStack, type ArtworkLayerEntry } from "./artwork-composition";
 import { getCatalogElement } from "./elements/catalog";
@@ -53,16 +54,7 @@ function hasProjectArtwork(
     (Object.keys(DEFAULT_COLLAGE_STYLE) as Array<keyof typeof DEFAULT_COLLAGE_STYLE>)
       .some((key) => project.collageStyle[key] !== defaults[key]);
 }
-const COLLAGE_PANEL_HELP: Record<EditorTool, string> = {
-  photos: "Upload, select, and adjust your images.",
-  layouts: "Find a composition that gives each photo room.",
-  elements: "Add a finishing touch. Select an element to transform it.",
-  layers: "Control what sits in front, stays visible, or remains locked.",
-  design: "Give your collage a headline, caption, or small detail.",
-  style: "Set the space, edges, and background around your photos.",
-};
-
-function EditorContent() {
+function EditorContent({ saveNotice }: { saveNotice?: React.ReactNode }) {
   const [activeTool, setActiveTool] = useState<EditorTool>("photos");
   const [openPanelIds, setOpenPanelIds] = useState<EditorTool[]>(["photos"]);
   const [dockWidth, setDockWidth] = useState(304);
@@ -212,17 +204,13 @@ function EditorContent() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [redo, undo]);
-  const layoutPhotoCount = Math.max(1, Math.min(photos.length, 8));
-  const defaultLayout =
-    COLLAGE_LAYOUTS.find((layout) => layout.photoCount === layoutPhotoCount) ??
-    COLLAGE_LAYOUTS[0];
   const currentLayout =
-    resolveCreativeLayout(selectedLayoutId) ?? defaultLayout;
+    resolveCreativeLayout(selectedLayoutId) ?? getDefaultLayout(photos.length);
   const currentFormat =
     CANVAS_FORMATS.find((format) => format.id === canvasFormatId) ?? CANVAS_FORMATS[0];
   const isCollage = documentMode === "collage";
   const assignedPhotoCount = currentLayout.cells.filter((_, index) => photos.some((photo) => photo.id === slotAssignments[index])).length;
-  const emptySlotCount = currentLayout.cells.length - assignedPhotoCount;
+  const unplacedCount = Math.max(0, photos.length - assignedPhotoCount);
   const isEmptyCollage = isCollage && photos.length === 0 && elements.length === 0 && storyText.length === 0;
   const artworkLayers = useMemo(
     () => getArtworkLayerStack({ layout: currentLayout, photos, slotAssignments, elements, storyText }),
@@ -568,16 +556,11 @@ function EditorContent() {
             <button
               type="button"
               onClick={() => photoToolbarRef.current?.openPicker()}
-              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-redwell-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-redwell-700 active:translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-redwell-500 focus-visible:ring-offset-2"
+              className="studio-add"
             >
               <span aria-hidden="true">{"+"}</span>
-              <span className="whitespace-nowrap">Add Photos</span>
+              <span className="whitespace-nowrap">Add photos</span>
             </button>
-            {!isCollage && <p className="text-xs leading-relaxed text-brand-muted">
-              {photos.length > 0
-                ? `${photos.length} ${photos.length === 1 ? "photo" : "photos"} on this ${documentMode === "carousel" ? "slide" : "collage"}. Empty slots stay in place when you add or remove photos.`
-                : `Add photos to start your ${documentMode === "carousel" ? "slide" : "collage"}. Photos stay in their assigned slots.`}
-            </p>}
           </div>
           {<CollagePhotoLibrary
             photos={photos}
@@ -628,7 +611,7 @@ function EditorContent() {
           carouselStyle={collageStyle}
           isCollage={documentMode === "collage"}
           isCarousel={documentMode === "carousel"}
-          photoCount={layoutPhotoCount}
+          photoCount={photos.length}
           selectedLayoutId={selectedLayoutId}
           onSelect={selectLayout}
           selectedStoryLayoutId={storyLayoutId}
@@ -719,14 +702,6 @@ function EditorContent() {
     },
     { id: "style", content: <>{!isCollage && carousel && <CarouselDesignPanel carousel={carousel} onTheme={applyCarouselTheme} />}<CollageStyleToolbar /></> },
   ];
-  const dockPanels = panels.map((panel) => ({ ...panel, content: <>
-    <div className="mb-3 border-b border-brand-border pb-3">
-      <h2 className="sr-only">{EDITOR_TOOLS.find((tool) => tool.id === panel.id)?.label}</h2>
-      <p className="text-xs leading-relaxed text-brand-muted">{isCollage ? COLLAGE_PANEL_HELP[panel.id] : COLLAGE_PANEL_HELP[panel.id].replace("collage", "slide")}</p>
-    </div>
-    {panel.content}
-  </> }));
-
   const handleExport = () => setIsExportOpen(true);
   const handleOpenLivePreview = () => {
     if (typeof BroadcastChannel === "undefined") {
@@ -774,7 +749,8 @@ function EditorContent() {
   return (
     <div data-mode={documentMode} className="editor-workspace flex h-[100dvh] flex-col overflow-hidden bg-brand-paper text-brand-ink">
       <TopBar
-        isCollage={isCollage}
+        saveNotice={saveNotice}
+        onModeChange={handleDocumentModeChange}
         documentMode={documentMode}
         onPreview={isCollage ? handleOpenLivePreview : () => setIsCarouselPreviewOpen(true)}
         onExport={handleExport}
@@ -794,29 +770,18 @@ function EditorContent() {
       )}
       <div className="editor-workspace-body flex min-h-0 flex-1 pb-16 pt-14 md:pb-0">
         <Toolbar
-          focusedChrome
           activeTool={openPanelIds.includes(activeTool) ? activeTool : null}
-          onToolSelect={handleOpenPanel}
+          onToolSelect={tool => {
+            if (tool === activeTool && openPanelIds.includes(tool)) handleClosePanel(tool);
+            else handleOpenPanel(tool);
+          }}
         />
         <PhotoToolbar ref={photoToolbarRef} />
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col md:ml-16 md:flex-row">
+        <div className="studio-body flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
           <main className="editor-main flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="editor-controls flex shrink-0 border-b border-brand-border bg-brand-paper px-3 py-1.5">
-              {isCollage ? <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <select aria-label="Editor mode" value={documentMode} onChange={(event) => handleDocumentModeChange(event.target.value as DocumentMode)} className="h-9 max-w-full rounded-md border border-brand-border bg-brand-paper px-2 text-xs font-semibold text-brand-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"><option value="collage">Collage</option><option value="carousel">Carousel</option></select>
-                  <label className="flex min-w-0 items-center gap-2 text-[11px] font-medium text-brand-muted">
-                    <span className="hidden lg:inline">Format</span>
-                    <select aria-label="Canvas format" value={canvasFormatId} onChange={(event) => selectCanvasFormat(event.target.value)} className="h-9 min-w-0 max-w-full rounded-md border border-brand-border bg-brand-surface px-2 text-xs font-medium text-brand-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent">
-                      {CANVAS_FORMATS.map((format) => <option key={format.id} value={format.id}>{format.name} · {format.id === "square" ? "1:1" : format.id === "portrait" ? "4:5" : format.id === "story" ? "9:16" : "16:9"}</option>)}
-                    </select>
-                  </label>
-                </div>
-                <CanvasViewportControls viewport={viewport} onFit={handleFitToCanvas} />
-              </div> :
+            {!isCollage && <div className="editor-controls flex shrink-0 border-b border-brand-border bg-brand-paper px-3 py-1.5">
               <div className="carousel-controls-row flex w-full min-w-0 items-center justify-between gap-2">
                 <div className="carousel-controls-actions flex min-w-0 items-center gap-1">
-                  <select aria-label="Editor mode" value={documentMode} onChange={(event) => handleDocumentModeChange(event.target.value as DocumentMode)} className="h-9 rounded border border-brand-border bg-brand-paper px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"><option value="collage">Collage</option><option value="carousel">Carousel</option></select>
                   <select aria-label="Format for all carousel slides" value={canvasFormatId} onChange={(event) => selectCanvasFormat(event.target.value)} className="h-9 min-w-0 rounded border border-brand-border bg-brand-surface px-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent">
                     {CANVAS_FORMATS.map((format) => <option key={format.id} value={format.id}>{format.name} · All slides</option>)}
                   </select>
@@ -826,13 +791,12 @@ function EditorContent() {
                 </div>
                 <CanvasViewportControls viewport={viewport} onFit={handleFitToCanvas} />
               </div>
-              }
-            </div>
+            </div>}
             {isEmptyCollage && <div className="editor-onboarding hidden shrink-0 flex-wrap items-center justify-between gap-3 border-b border-brand-border bg-brand-surface px-3 py-2 sm:flex">
               <div className="min-w-0"><h1 className="text-lg font-semibold leading-tight tracking-[-0.04em] sm:text-2xl">Make room for your photos.</h1><p className="mt-1 hidden text-xs leading-relaxed text-brand-muted sm:block">Set your format above. Choose a layout or upload photos to start.</p></div>
               <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => handleOpenPanel("layouts")} className="h-9 rounded-md border border-brand-border px-3 text-xs font-semibold text-brand-ink hover:bg-brand-neutral focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent">Choose layout</button><button type="button" onClick={() => photoToolbarRef.current?.openPicker()} className="h-9 rounded-md bg-brand-ink px-3 text-xs font-semibold text-brand-surface hover:bg-brand-ink/85 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent">Add photos</button></div>
             </div>}
-            <div className="relative min-h-0 flex-1">
+            <div className="relative min-h-0 flex-1" style={{ "--canvas-zoom": viewport.state.zoom } as React.CSSProperties}>
               {/* CanvasViewport applies CSS zoom+pan only — never modifies document data */}
               <CanvasViewport viewport={viewport} onContainerResize={handleContainerResize}>
                 <FabricCanvasComponent
@@ -852,10 +816,28 @@ function EditorContent() {
                 />
               </CanvasViewport>
             </div>
-            {isCollage && <div className="editor-status flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-brand-border bg-brand-paper px-3 py-1 text-[10px] text-brand-muted">
-              <p className="min-w-0"><span className="font-medium text-brand-ink">{currentFormat.width} × {currentFormat.height}</span> px · {assignedPhotoCount}/{currentLayout.cells.length} slots filled{emptySlotCount > 0 ? ` · ${emptySlotCount} empty` : ""}</p>
-              <p className="hidden lg:block">Scroll to zoom · Space + drag to pan · Fit to recenter</p>
+            {isCollage && <div className="studio-footer">
+              <label className="studio-select studio-format">
+                <IconCrop size={17} aria-hidden="true" />
+                <span className="short-format" aria-hidden="true">{currentFormat.name}</span>
+                <select aria-label="Canvas format" value={canvasFormatId} onChange={event => selectCanvasFormat(event.target.value)}>
+                  {CANVAS_FORMATS.map(format => (
+                    <option key={format.id} value={format.id}>{format.name} · {format.id === "square" ? "1:1" : format.id === "portrait" ? "4:5" : format.id === "story" ? "9:16" : "16:9"}</option>
+                  ))}
+                </select>
+                <IconChevronDown size={14} aria-hidden="true" />
+              </label>
+              <span className="studio-size">{currentFormat.width} × {currentFormat.height} px</span>
+              {unplacedCount > 0 ? (
+                <button type="button" className="studio-unplaced" onClick={() => handleOpenPanel("photos")}>
+                  {unplacedCount} unplaced
+                </button>
+              ) : <span className="studio-count">{assignedPhotoCount}/{currentLayout.cells.length} filled</span>}
+              <CanvasViewportControls viewport={viewport} onFit={handleFitToCanvas} />
             </div>}
+            {!isCollage && unplacedCount > 0 && <button type="button" className="studio-unplaced" onClick={() => handleOpenPanel("photos")}>
+              {unplacedCount} unplaced · View photos
+            </button>}
             {documentMode === "carousel" && carousel && (
               <CarouselTimeline
                 carousel={carousel}
@@ -873,13 +855,11 @@ function EditorContent() {
           <ResizableDock
             compact={documentMode === "carousel"}
             focusedChrome
-            panels={dockPanels}
+            panels={panels}
             openPanelIds={openPanelIds}
             activePanelId={activeTool}
             width={documentMode === "carousel" ? carouselDockWidth : dockWidth}
             onWidthChange={documentMode === "carousel" ? setCarouselDockWidth : setDockWidth}
-            onSelectPanel={setActiveTool}
-            onClosePanel={handleClosePanel}
             onCollapse={() => setOpenPanelIds([])}
             onDockPanel={handleOpenPanel}
           />
@@ -968,10 +948,10 @@ function getLayerElementName(name?: string) {
   return readableName[0].toUpperCase() + readableName.slice(1);
 }
 
-export function EditorShell() {
+export function EditorShell({session, saveNotice}: {session?: import("../tools/projects").Session; saveNotice?: React.ReactNode} = {}) {
   return (
-    <PhotoProvider>
-      <EditorContent />
+    <PhotoProvider session={session}>
+      <EditorContent saveNotice={saveNotice} />
     </PhotoProvider>
   );
 }

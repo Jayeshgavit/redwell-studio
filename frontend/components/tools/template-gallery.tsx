@@ -1,0 +1,251 @@
+"use client";
+import { useRef, useState } from "react";
+import { IconArrowUpRight, IconFolder, IconUpload } from "@tabler/icons-react";
+import {
+  DEFAULT_COLLAGE_STYLE,
+  type Photo,
+  type CarouselStoryTemplateDefinition as Template,
+} from "@/types/editor";
+import { CAROUSEL_STORY_TEMPLATES, getCarouselStoryLayout } from "../create/carousel-story-templates";
+import { resolveCreativeLayout } from "../create/carousel-composition";
+import { TemplatePreview } from "../create/carousel-template-picker";
+import "./template-gallery.css";
+
+const groups = [
+  "All",
+  "New Year",
+  "Travel / Journey",
+  "Photography",
+  "Creator",
+  "Story / Narrative",
+  "List / Tips",
+  "Minimal",
+];
+const featured = [
+  ...CAROUSEL_STORY_TEMPLATES.filter(t => t.category === "New Year").map(t => t.id),
+  "month-in-photos",
+  "print-drop",
+  "weekend-budget",
+  "behind-the-shot",
+  "framing-fixes",
+  "event-recap",
+  "field-weekend",
+  "collected-days",
+  "cinematic",
+  "travel-diary",
+  "working-notes",
+  "one-clear-idea",
+];
+function capacity(template: Template) {
+  return template.slides.reduce((sum, slide) => {
+    const layout = getCarouselStoryLayout(slide.layoutId);
+    return sum + (resolveCreativeLayout(layout?.photoLayoutId)?.cells.length ?? 0);
+  }, 0);
+}
+const rank = (t: Template) => (featured.includes(t.id) ? featured.indexOf(t.id) : 100);
+const templates: Template[] = CAROUSEL_STORY_TEMPLATES.filter((t) => capacity(t) > 0).sort(
+  (a, b) => rank(a) - rank(b),
+);
+interface Props {
+  samples: string[];
+  photos: string[];
+  busy: boolean;
+  error: string;
+  onDrafts: () => void;
+  onChoose: (id: string, files: File[]) => void;
+}
+export default function TemplateGallery({ samples, photos, busy, error, onDrafts, onChoose }: Props) {
+  const [group, filter] = useState("All");
+  const [limit, more] = useState(6);
+  const [selection, select] = useState<Template>();
+  const [showError, setShowError] = useState(false);
+  const modal = useRef<HTMLDialogElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const filtered = templates.filter((t) => group === "All" || t.category === group);
+  function choose(t?: Template) {
+    select(t);
+    setShowError(false);
+    modal.current?.showModal();
+  }
+  function step(direction: number) {
+    const strip = modal.current?.querySelector<HTMLElement>(".rw-sequence");
+    if (!strip || strip.children.length < 2) return;
+    const distance =
+      strip.children[1].getBoundingClientRect().left - strip.children[0].getBoundingClientRect().left;
+    strip.scrollBy({ left: direction * distance });
+  }
+  function start(files: File[]) {
+    if (!files.length && !photos.length) return;
+    setShowError(true);
+    onChoose(selection?.id ?? "plain", files);
+  }
+  function preview(template: Template, complete = false) {
+    const offset = templates.indexOf(template);
+    const images = Array.from(
+      { length: capacity(template) },
+      (_, i): Photo => ({
+        id: "sample-" + i,
+        src: photos[i] ?? "/assets/studio/" + samples[(offset + i) % samples.length] + ".webp",
+        displayMode: "fill",
+        positionX: 0.5,
+        positionY: 0.5,
+        zoom: 1,
+        rotation: 0,
+        flipX: false,
+        flipY: false,
+      }),
+    );
+    return (
+      <TemplatePreview
+        key={template.id}
+        gallery
+        complete={complete}
+        template={template}
+        previewPhotos={images}
+        previewStyle={DEFAULT_COLLAGE_STYLE}
+      />
+    );
+  }
+  return (
+    <section className="rw-gallery" aria-label="Carousel templates">
+      <div className="rw-gallery-bar">
+        <h2>
+          Templates <small>{filtered.length}</small>
+        </h2>
+        <div>
+          <button type="button" onClick={onDrafts}>
+            <IconFolder size={18} />
+            Drafts
+          </button>
+          <button type="button" onClick={() => choose()}>
+            Start blank
+          </button>
+        </div>
+      </div>
+      {photos.length > 0 && (
+        <p role="status">
+          {photos.length} {photos.length === 1 ? "photo" : "photos"} ready. Choose a template to use your
+          selection.
+        </p>
+      )}
+      <div className="rw-categories">
+        {groups.map((label) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={group === label}
+            onClick={() => {
+              filter(label);
+              more(6);
+            }}
+          >
+            {label === "New Year" ? "New Year ’27" : label.split(" / ")[0]}
+          </button>
+        ))}
+      </div>
+      <div className="rw-catalog">
+        {filtered.slice(0, limit).map((t) => (
+          <button
+            type="button"
+            className="rw-template"
+            key={t.id}
+            onClick={() => choose(t)}
+            aria-label={"Preview " + t.name + ", " + t.slides.length + " slides"}
+          >
+            {preview(t)}
+            <span className="rw-caption">
+              <strong>{t.name}</strong>
+              <span>{t.slides.length} slides</span>
+              <IconArrowUpRight size={21} />
+            </span>
+          </button>
+        ))}
+      </div>
+      {filtered.length > limit && (
+        <button className="site-button site-button-outline" type="button" onClick={() => more(limit + 6)}>
+          Show more templates
+        </button>
+      )}
+      <dialog
+        ref={modal}
+        className="rw-template-dialog"
+        aria-labelledby="rw-selected"
+        onCancel={(e) => {
+          if (busy) e.preventDefault();
+        }}
+      >
+        <div className="rw-gallery-bar">
+          <h2 id="rw-selected">{selection?.name ?? "Start blank"}</h2>
+          <button disabled={busy} type="button" onClick={() => modal.current?.close()}>
+            Back to templates
+          </button>
+        </div>
+        {selection ? (
+          <>
+            <div className="rw-gallery-bar rw-sequence-bar">
+              <p>
+                {selection.slides.length} slides · {capacity(selection)} photo frames · 4:5
+              </p>
+              <div>
+                <button type="button" aria-label="Previous template slide" onClick={() => step(-1)}>
+                  ←
+                </button>
+                <button type="button" aria-label="Next template slide" onClick={() => step(1)}>
+                  →
+                </button>
+              </div>
+            </div>
+            {preview(selection, true)}
+            <p>
+              Photos fill frames in order. Add missing photos and edit text in the studio. Sample images stay
+              in this preview.
+            </p>
+          </>
+        ) : (
+          <p>Start with one photo per slide. Select up to 10 photos.</p>
+        )}
+        <input
+          hidden
+          ref={picker}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            if (files.length) start(files);
+          }}
+        />
+        <div className="rw-add">
+          {photos.length > 0 && (
+            <button
+              type="button"
+              className="site-button site-button-red"
+              disabled={busy}
+              onClick={() => start([])}
+            >
+              Use {photos.length} {photos.length === 1 ? "photo" : "photos"}
+            </button>
+          )}
+          {photos.length < 10 && (
+            <button
+              type="button"
+              className={"site-button " + (photos.length ? "site-button-outline" : "site-button-red")}
+              disabled={busy}
+              onClick={() => picker.current?.click()}
+            >
+              <IconUpload size={18} />
+              {busy ? "Opening…" : photos.length ? "Add more photos" : "Add photos"}
+            </button>
+          )}
+        </div>
+        {showError && error && (
+          <p className="rw-error" role="alert">
+            {error}
+          </p>
+        )}
+        <small>JPG, PNG, WebP · 30 MB each · Photos stay on your device</small>
+      </dialog>
+    </section>
+  );
+}

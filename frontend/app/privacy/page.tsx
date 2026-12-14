@@ -18,10 +18,10 @@ export default function PrivacyPage() {
   const email = getContactEmail();
   return <InformationPage title="Privacy Policy" intro="How the current studio handles your content and preferences, and what happens when you visit the website or send an email." path="/privacy" contents={contents}>
     <LegalReviewNotice />
-    <p>Last updated: <time dateTime="2026-10-06">6 October 2026</time>.</p>
+    <p>Last updated: <time dateTime="2026-12-13">13 December 2026</time>.</p>
 
     <section id="scope"><h2>Scope and operator.</h2>
-      <p>Redwell Studio is developed and operated by Jayesh Gavit. This policy covers its public website and free browser-based Collage and Carousel tools. The current application has no signup, login, subscriptions, or payment flow.</p>
+      <p>Redwell Studio is developed and operated by Jayesh Gavit. This policy covers its public website and free browser-based Collage, Carousel and Grid tools. The current application has no signup, login, subscriptions, or payment flow.</p>
       <p>This policy distinguishes processing implemented by the application from hosting and email practices that still need owner confirmation.</p>
     </section>
 
@@ -29,11 +29,11 @@ export default function PrivacyPage() {
       <p>When you select photos from your device, the studio reads the selected image files through browser object URLs. It processes the images, framing, filters, text, elements, layouts, and slide state in your browser to display and export your artwork.</p>
       <p>The current application does not upload your selected photos, text, or projects to a server. It has no cloud project storage, hosted user gallery, or public project-sharing service.</p>
       <p>Live preview sends composition state and photo Blobs to a preview tab on the same site through the browser’s BroadcastChannel feature. Reading these local Blob URLs does not upload them. The preview page itself still makes website requests. A preview URL is not a public sharing link.</p>
-      <p>Export uses browser Canvas processing to create PNG or JPG images and, for Carousel, separate slide images or a ZIP. The browser downloads the result to your device. Redwell Studio does not publish it to a social network. If you share or upload a downloaded file elsewhere, that service’s practices apply.</p>
+      <p>Export uses browser Canvas processing to create PNG or JPG images and, for Carousel and Grid, numbered ZIP downloads. The browser downloads the result to your device. Redwell Studio does not publish it to a social network. If you share or upload a downloaded file elsewhere, that service’s practices apply.</p>
     </section>
 
     <section id="storage"><h2>Browser storage and retention.</h2>
-      <p>Photos, artwork, slide state, and undo/redo history are held in memory during the editor session. They are not saved as a persistent project. Refreshing, closing the editor, or navigating away can lose your work; export a finished copy first. Removing a photo from the composition may leave it in session history or an open preview until those sessions end.</p>
+      <p>The homepage and three tool pages automatically store photo selections and editable designs in IndexedDB in this browser profile. Anyone with access to the profile may see them. Open Drafts below the upload area to reopen or delete each copy. Clearing site data deletes all drafts. Storage limits, private browsing and browser cleanup can prevent recovery. Undo history and the separate /create workspace are session-only. Keep original files and exports. Removing a photo from the composition may leave it in session history or an open preview until those sessions end.</p>
       <p>The editor uses local storage to remember the active tool, open panels, and dock width. These preferences contain no selected photos or artwork and do not restore a project. They remain in that browser profile until cleared or replaced.</p>
       <p>You can clear these preferences through your browser’s site-data settings. The editor remains usable if local storage is blocked. Your original files and downloaded exports are separate files on your device and remain until you remove them. Your browser may also cache website resources under its own settings.</p>
     </section>

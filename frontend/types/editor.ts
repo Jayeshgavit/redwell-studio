@@ -1,3 +1,5 @@
+import { newYearCards } from "./new-year";
+
 export type EditorTool =
   | "photos"
   | "layouts"
@@ -130,6 +132,7 @@ export interface LayoutCell {
 }
 
 export type CarouselStoryCategory =
+  | "New Year"
   | "Travel / Journey"
   | "Photography"
   | "Creator"
@@ -140,6 +143,11 @@ export type CarouselStoryCategory =
 export const CAROUSEL_TEXT_SAFE_AREA = 0.06;
 
 export type CarouselStoryLayoutId =
+  | "year-poster"
+  | "season-pair"
+  | "big-word"
+  | "wish-card"
+  | "year-board"
   | "full-bleed"
   | "hero"
   | "split"
@@ -297,7 +305,7 @@ export interface LayoutDefinition {
   photoCount: number;
   cells: LayoutCell[];
   /** Explicit discovery tags; older presets retain their name-based filters. */
-  categories?: Array<"Featured" | "Hero" | "Grid" | "Editorial" | "Creative">;
+  categories?: Array<"Featured" | "New Year" | "Instagram" | "Hero" | "Grid" | "Editorial" | "Creative">;
 }
 
 export interface CanvasBackgroundImage {
@@ -313,6 +321,7 @@ export interface CanvasBackgroundImage {
 }
 
 export interface CollageStyle {
+  cardPaper?: Pick<CollageStyle, "backgroundType" | "backgroundColor">;
   spacing: number;
   cornerRadius: number;
   backgroundColor: string;
@@ -1211,7 +1220,82 @@ export const COLLAGE_LAYOUTS = [
     cells: [0, 1, 2].flatMap((row) => [0, 1, 2].map((column) => ({ x: 0.06 + column * 0.31, y: 0.06 + row * 0.31, width: 0.26, height: 0.26 }))) },
   { id: "12-contact-archive", name: "Contact archive", photoCount: 12, categories: ["Grid"],
     cells: [0, 1, 2].flatMap((row) => [0, 1, 2, 3].map((column) => ({ x: 0.06 + column * 0.23, y: 0.06 + row * 0.31, width: 0.19, height: 0.26 }))) },
+  // Instagram collection. Keep the original presets first for existing upload defaults.
+  { id: "1-ig-poster", name: "Tour poster", photoCount: 1, categories: ["Instagram", "Editorial"],
+    cells: [{ x: 0.055, y: 0.05, width: 0.89, height: 0.72, frameStyle: "card", frameColor: "#22211f" }] },
+  { id: "2-ig-then-now", name: "Then & now", photoCount: 2, categories: ["Instagram", "Creative"],
+    cells: [
+      { x: 0.07, y: 0.065, width: 0.58, height: 0.55, rotation: -5, frameStyle: "polaroid", frameColor: "#ece5d7" },
+      { x: 0.37, y: 0.38, width: 0.56, height: 0.55, rotation: 5, frameStyle: "polaroid", frameColor: "#f8f2e7" },
+    ] },
+  { id: "2-ig-pov", name: "Dual camera", photoCount: 2, categories: ["Instagram", "Hero"],
+    cells: [
+      { x: 0, y: 0, width: 1, height: 1, isBackground: true },
+      { x: 0.045, y: 0.045, width: 0.325, height: 0.35, frameStyle: "card", frameColor: "#faf8f3" },
+    ] },
+  { id: "3-ig-postcards", name: "Postcards", photoCount: 3, categories: ["Instagram", "Featured", "Creative"],
+    cells: [
+      { x: 0, y: 0, width: 1, height: 1, isBackground: true },
+      { x: 0.075, y: 0.54, width: 0.45, height: 0.36, rotation: -7, frameStyle: "card", frameColor: "#faf7ee" },
+      { x: 0.47, y: 0.49, width: 0.43, height: 0.39, rotation: 8, frameStyle: "card", frameColor: "#fffcf5" },
+    ] },
+  { id: "3-ig-cinema", name: "Film stills", photoCount: 3, categories: ["Instagram", "Editorial"],
+    cells: [0, 1, 2].map(row => ({ x: 0.035, y: 0.065 + row * 0.29, width: 0.93, height: 0.29, frameStyle: "card" as const, frameColor: "#191817" })) },
+  { id: "4-ig-booth", name: "Photo booth", photoCount: 4, categories: ["Instagram", "Featured", "Creative"],
+    cells: [
+      { x: 0, y: 0, width: 1, height: 1, isBackground: true },
+      ...[0, 1, 2].map(row => ({ x: 0.575 + row * 0.027, y: 0.08 + row * 0.28, width: 0.31, height: 0.28, rotation: -5, frameStyle: "card" as const, frameColor: "#fffbf1" })),
+    ] },
+  { id: "4-ig-seasons", name: "Four seasons", photoCount: 4, categories: ["Instagram", "Grid"],
+    cells: [0, 1, 2, 3].map(index => ({ x: 0.045 + (index % 2) * 0.46, y: 0.045 + Math.floor(index / 2) * 0.46, width: 0.45, height: 0.45, frameStyle: "polaroid" as const, frameColor: ["#e0e7d8", "#f9e9bd", "#efd2bd", "#dee7ee"][index] })) },
+  { id: "5-ig-dump", name: "Photo dump", photoCount: 5, categories: ["Instagram", "Featured", "Creative"],
+    cells: [
+      { x: 0, y: 0, width: 0.5, height: 0.5 },
+      { x: 0.5, y: 0, width: 0.5, height: 0.5 },
+      { x: 0, y: 0.5, width: 0.5, height: 0.5 },
+      { x: 0.5, y: 0.5, width: 0.5, height: 0.5 },
+      { x: 0.285, y: 0.265, width: 0.43, height: 0.47, rotation: -8, frameStyle: "polaroid", frameColor: "#fff8eb" },
+    ] },
+  { id: "6-ig-negatives", name: "Double roll", photoCount: 6, categories: ["Instagram", "Grid", "Creative"],
+    cells: [0, 1, 2].flatMap(row => [0, 1].map(column => ({ x: 0.065 + column * 0.45, y: 0.035 + column * 0.09 + row * 0.28, width: 0.42, height: 0.28, frameStyle: "card" as const, frameColor: "#24201f" }))) },
+  { id: "7-ig-week", name: "My week", photoCount: 7, categories: ["Instagram", "Hero"],
+    cells: [
+      { x: 0, y: 0, width: 1, height: 0.59 },
+      ...[0, 1].flatMap(row => [0, 1, 2].map(column => ({ x: 0.045 + column * 0.31, y: 0.55 + row * 0.215, width: 0.29, height: 0.2, frameStyle: "card" as const, frameColor: "#f3eee5" }))),
+    ] },
+  { id: "8-ig-board", name: "Moodboard", photoCount: 8, categories: ["Instagram", "Editorial"],
+    cells: [
+      { x: 0.03, y: 0.03, width: 0.32, height: 0.4 }, { x: 0.35, y: 0.03, width: 0.62, height: 0.24 },
+      { x: 0.03, y: 0.43, width: 0.32, height: 0.22 }, { x: 0.35, y: 0.27, width: 0.38, height: 0.38 },
+      { x: 0.73, y: 0.27, width: 0.24, height: 0.55 }, { x: 0.03, y: 0.65, width: 0.47, height: 0.32 },
+      { x: 0.5, y: 0.65, width: 0.23, height: 0.32 }, { x: 0.73, y: 0.82, width: 0.24, height: 0.15 },
+    ] },
+  { id: "9-ig-best", name: "Best nine", photoCount: 9, categories: ["Instagram", "Grid"],
+    cells: [0, 1, 2].flatMap(row => [0, 1, 2].map(column => ({
+      x: column / 3, y: row / 3, width: 1 / 3, height: 1 / 3,
+      ...(row === 1 && column === 1 ? { frameStyle: "card" as const, frameColor: "#191817" } : {}),
+    }))) },
+  { id: "10-ig-recap", name: "Top ten", photoCount: 10, categories: ["Instagram", "Hero"],
+    cells: [
+      { x: 0, y: 0, width: 1, height: 0.43 },
+      ...[0, 1, 2].flatMap(row => [0, 1, 2].map(column => ({ x: column / 3, y: 0.43 + row * 0.19, width: 1 / 3, height: 0.19 }))),
+    ] },
+  { id: "11-ig-roll", name: "Camera roll", photoCount: 11, categories: ["Instagram", "Grid"],
+    cells: [
+      ...[0, 1, 2].map(column => ({ x: column / 3, y: 0, width: 1 / 3, height: 0.42 })),
+      ...[0, 1].flatMap(row => [0, 1, 2, 3].map(column => ({ x: column / 4, y: 0.42 + row * 0.29, width: 0.25, height: 0.29 }))),
+    ] },
+  { id: "12-ig-year", name: "My year", photoCount: 12, categories: ["Instagram", "Grid"],
+    cells: [0, 1, 2, 3].flatMap(row => [0, 1, 2].map(column => ({ x: 0.035 + column * 0.315, y: 0.03 + row * 0.24, width: 0.3, height: 0.22, frameStyle: "polaroid" as const, frameColor: "#f2ece1" }))) },
+  ...newYearCards,
 ] satisfies LayoutDefinition[];
+
+const maxLayoutPhotos = Math.max(...COLLAGE_LAYOUTS.map(layout => layout.photoCount));
+
+export function getDefaultLayout(photoCount: number) {
+  const count = Math.max(1, Math.min(photoCount, maxLayoutPhotos));
+  return COLLAGE_LAYOUTS.find(layout => layout.photoCount === count) ?? COLLAGE_LAYOUTS[0];
+}
 
 export interface EditorState {
   activeTool: EditorTool;

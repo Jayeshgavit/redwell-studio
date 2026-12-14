@@ -3,10 +3,11 @@ import type { ReactNode } from "react";
 import "./site.css";
 
 const navigation = [
-  { href: '/#features', label: 'Features' },
-  { href: '/#layouts', label: 'Layouts' },
+  { href: '/photo-collage-maker', label: 'Collage' },
+  { href: '/instagram-carousel-maker', label: 'Carousel' },
+  { href: '/instagram-grid-maker', label: 'Grid' },
   { href: '/help', label: 'Help' },
-  { href: '/about', label: 'About' },
+
 ];
 
 export function SiteFrame({ children, currentPath = '/', className = '' }: { children: ReactNode; currentPath?: string; className?: string }) {
@@ -19,7 +20,7 @@ export function SiteFrame({ children, currentPath = '/', className = '' }: { chi
             <span className="site-mark" aria-hidden="true"><span /></span>
             <span>Redwell Studio</span>
           </Link>
-          <Link href="/create" className="site-button site-button-small">Open studio <span aria-hidden="true">↗</span></Link>
+          <Link href="/photo-collage-maker" className="site-button site-button-small">Open studio <span aria-hidden="true">↗</span></Link>
           <nav className="site-nav" aria-label="Main navigation">
             {navigation.map(({ href, label }) => <Link key={href} href={href} aria-current={currentPath === href ? 'page' : undefined}>{label}</Link>)}
           </nav>
@@ -30,12 +31,12 @@ export function SiteFrame({ children, currentPath = '/', className = '' }: { chi
         <div className="site-container">
           <div className="site-footer-top">
             <div><Link className="site-footer-brand" href="/">Redwell Studio</Link><p>A little structure. A story of your own.</p></div>
-            <Link className="site-text-link" href="/create">Make a collage <span aria-hidden="true">↗</span></Link>
+            <Link className="site-text-link" href="/photo-collage-maker">Make a collage <span aria-hidden="true">↗</span></Link>
           </div>
           <nav className="site-footer-links" aria-label="Footer navigation">
-            {[...navigation, { href: '/contact', label: 'Contact' }, { href: '/privacy', label: 'Privacy Policy' }, { href: '/terms', label: 'Terms of Use' }].map(({ href, label }) => <Link key={href} href={href} aria-current={currentPath === href ? 'page' : undefined}>{label}</Link>)}
+            {[...navigation, {href:'/about',label:'About'}, { href: '/contact', label: 'Contact' }, { href: '/privacy', label: 'Privacy Policy' }, { href: '/terms', label: 'Terms of Use' }].map(({ href, label }) => <Link key={href} href={href} aria-current={currentPath === href ? 'page' : undefined}>{label}</Link>)}
           </nav>
-          <p className="site-footer-note">Collage creation in your browser. No account required.</p>
+          <p className="site-footer-note">Photo tools in your browser. No account required.</p>
         </div>
       </footer>
     </div>
