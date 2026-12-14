@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { CAROUSEL_TEXT_SAFE_AREA, type CanvasFormat, type LayoutDefinition } from "@/types/editor";
 import { usePhotos, type PhotoDisplayMode, type PhotoRotation } from "./photo-context";
 import type { CanvasElement } from "@/types/editor";
@@ -40,16 +40,12 @@ interface ViewportSize {
   height: number;
 }
 
-interface StoryTextBounds {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
+
 
 interface ActiveDrag {
   photoId: string;
   pointerId: number;
+  moved?: boolean;
   startX: number;
   startY: number;
   positionX: number;
@@ -67,6 +63,7 @@ interface ActiveSlotDrag {
 interface ActiveElementDrag {
   elementId: string;
   pointerId: number;
+  moved?: boolean;
   startX: number;
   startY: number;
   x: number;
@@ -81,6 +78,7 @@ interface ActiveElementDrag {
 interface ActiveStoryTextDrag {
   textId: string;
   pointerId: number;
+  moved?: boolean;
   startX: number;
   startY: number;
   x: number;
@@ -127,27 +125,34 @@ export function FabricCanvasComponent({
   const [internalViewportSize, setInternalViewportSize] = useState<ViewportSize | null>(null);
   const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null);
   const [editingStoryTextId, setEditingStoryTextId] = useState<string | null>(null);
-  const [selectedStoryTextBounds, setSelectedStoryTextBounds] = useState<StoryTextBounds | null>(null);
   const activeDragRef = useRef<ActiveDrag | null>(null);
   const activeElementDragRef = useRef<ActiveElementDrag | null>(null);
   const activeStoryTextDragRef = useRef<ActiveStoryTextDrag | null>(null);
   const storyTextEditRef = useRef<HTMLDivElement | null>(null);
   const storyTextEditValueRef = useRef("");
   const photosById = new Map(photos.map((photo) => [photo.id, photo]));
-  const selectedPhoto = photos.find((photo) => photo.id === selectedPhotoId);
-  const selectedPhotoSlotIndex = selectedPhotoId
-    ? Number(Object.entries(slotAssignments).find(([, id]) => id === selectedPhotoId)?.[0])
-    : Number.NaN;
-  const selectedPhotoCell = Number.isInteger(selectedPhotoSlotIndex)
-    ? layout.cells[selectedPhotoSlotIndex]
-    : undefined;
-  const selectedElement = elements.find((element) => element.id === selectedElementId);
+  // Clicks only change selection. Start a history entry when a pointer actually moves.
+  function dragging(drag: ActiveDrag | ActiveElementDrag | ActiveStoryTextDrag, event: React.PointerEvent) {
+    if (drag.moved) return true;
+    if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 3) return false;
+    drag.moved = true;
+    beginHistoryTransaction();
+    return true;
+  }
+
+  function finishDrag(event: React.PointerEvent) {
+    for (const ref of [activeDragRef, activeElementDragRef, activeStoryTextDragRef]) {
+      if (ref.current?.pointerId !== event.pointerId) continue;
+      if (ref.current.moved) finishHistoryTransaction();
+      ref.current = null;
+    }
+  }
 
   useEffect(() => {
     if (!editingStoryTextId || !storyTextEditRef.current) return;
     const editable = storyTextEditRef.current;
     editable.textContent = storyTextEditValueRef.current;
-    editable.focus();
+    editable.focus({ preventScroll: true });
     const selection = window.getSelection();
     const range = document.createRange();
     range.selectNodeContents(editable);
@@ -189,8 +194,7 @@ export function FabricCanvasComponent({
 
     resizeObserver.observe(viewport);
     return () => resizeObserver.disconnect();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!containerSize, naturalSize]);
+  }, [containerSize, naturalSize]);
 
   // Effective viewport dimensions: prefer the externally-supplied value
   const viewportSize = containerSize
@@ -207,27 +211,6 @@ export function FabricCanvasComponent({
     typeof canvasWidth === "number" ? canvasWidth : MAX_CANVAS_WIDTH;
   const measuredCanvasHeight = measuredCanvasWidth / format.ratio;
   const canvasScale = measuredCanvasWidth / format.width;
-  useLayoutEffect(() => {
-    const canvas = canvasRef.current;
-    const selectedId = selectedStoryTextId;
-    const textElement = selectedId && canvas
-      ? [...canvas.querySelectorAll<HTMLElement>("[data-story-text-id]")]
-          .find((element) => element.dataset.storyTextId === selectedId)
-      : undefined;
-    if (!canvas || !textElement) {
-      setSelectedStoryTextBounds(null);
-      return;
-    }
-
-    const canvasRect = canvas.getBoundingClientRect();
-    const textRect = textElement.getBoundingClientRect();
-    setSelectedStoryTextBounds({
-      left: textRect.left - canvasRect.left - canvas.clientLeft,
-      top: textRect.top - canvasRect.top - canvas.clientTop,
-      width: textRect.width,
-      height: textRect.height,
-    });
-  }, [measuredCanvasWidth, selectedStoryTextId, storyText]);
   const tightestCellDimension = Math.min(
     ...layout.cells.map((cell) =>
       Math.min(cell.width * measuredCanvasWidth, cell.height * measuredCanvasHeight)
@@ -253,14 +236,28 @@ export function FabricCanvasComponent({
     // When not provided (standalone / legacy use) we keep the original wrapper.
     <div ref={containerSize || naturalSize ? undefined : viewportRef} className={`${containerSize || naturalSize ? "flex flex-col items-center" : "flex h-full w-full items-center justify-center overflow-auto bg-gray-100 p-4"} ${readOnly ? "pointer-events-none select-none" : ""}`}>
       <div className="w-fit max-w-full shrink-0">
+        {/* biome-ignore lint/a11y/useSemanticElements: A positioned artwork group contains layers, not form fields. */}
         <div
           aria-label={`${format.name} ${documentMode === "carousel" ? "carousel slide" : "collage"} canvas`}
           ref={canvasRef}
-          onClick={() => {
+          role="group"
+          onPointerUpCapture={finishDrag}
+          onPointerCancelCapture={finishDrag}
+          onLostPointerCapture={event => {
+            // A second touch can transfer capture to the viewport mid-edit.
+            if (activeSlotDragRef.current?.pointerId === event.pointerId) {
+              activeSlotDragRef.current = null;
+              setDropTargetIndex(null);
+            }
+            finishDrag(event);
+          }}
+          onPointerDown={event => {
+            if (event.target !== event.currentTarget || event.button !== 0) return;
             onSelectPhoto(null);
             onSelectElement(null);
             onSelectStoryText(null);
           }}
+          data-artboard=""
           className="relative mx-auto max-w-full overflow-hidden shadow-lg"
           style={canvasStyle}
         >
@@ -308,10 +305,11 @@ export function FabricCanvasComponent({
             const imageCellHeight = cell.frameStyle ? cell.height * (cell.frameStyle === "polaroid" ? 0.72 : 0.9) : cell.height;
 
             return (
+              // biome-ignore lint/a11y/useSemanticElements: A photo layer groups its selection, swap and remove controls.
               <div
                 key={`${layout.id}-${index}`}
                 data-slot-index={index}
-                role={photo ? "group" : undefined}
+                role="group"
                 tabIndex={photo ? 0 : undefined}
                 onClick={(event) => {
                   if (!photo) return;
@@ -321,7 +319,7 @@ export function FabricCanvasComponent({
                   onSelectStoryText(null);
                 }}
                 onKeyDown={(event) => {
-                  if (!photo || (event.key !== "Enter" && event.key !== " ")) return;
+                  if (event.target !== event.currentTarget || !photo || (event.key !== "Enter" && event.key !== " ")) return;
                   event.preventDefault();
                   onSelectPhoto(photo.id);
                       onSelectStoryText(null);
@@ -329,7 +327,6 @@ export function FabricCanvasComponent({
                 onPointerDown={(event) => {
                   if (!photo || photo.locked || photo.displayMode !== "fill" || event.button !== 0) return;
                   onSelectPhoto(photo.id);
-                  beginHistoryTransaction();
                   const rect = event.currentTarget.getBoundingClientRect();
                   activeDragRef.current = {
                     photoId: photo.id,
@@ -346,6 +343,7 @@ export function FabricCanvasComponent({
                 onPointerMove={(event) => {
                   const drag = activeDragRef.current;
                   if (!photo || !drag || drag.photoId !== photo.id || drag.pointerId !== event.pointerId) return;
+                  if (!dragging(drag, event)) return;
                   updatePhoto(
                     photo.id,
                     {
@@ -354,14 +352,6 @@ export function FabricCanvasComponent({
                     },
                     "transient"
                   );
-                }}
-                onPointerUp={() => {
-                  activeDragRef.current = null;
-                  finishHistoryTransaction();
-                }}
-                onPointerCancel={() => {
-                  activeDragRef.current = null;
-                  finishHistoryTransaction();
                 }}
                 aria-label={photo
                   ? `Photo ${index + 1}${selectedPhotoId === photo.id ? ", selected" : ""}, click to select and drag to reposition`
@@ -383,13 +373,13 @@ export function FabricCanvasComponent({
                     >
                       <img
                         src={photo.src}
-                        alt={`${documentMode === "carousel" ? "Carousel" : "Collage"} photo ${index + 1}`}
+                        alt=""
                         draggable={false}
                         className="h-full w-full select-none"
                         style={{
                           objectFit: photo.displayMode === "fit" ? "contain" : photo.displayMode === "stretch" ? "fill" : "cover",
                           objectPosition: `${photo.positionX * 100}% ${photo.positionY * 100}%`,
-                          transform: `rotate(${photo.rotation}deg) scale(${rotationCoverScale(imageCellWidth, imageCellHeight, format.ratio, photo.displayMode, photo.rotation)}) scale(${photo.flipX ? -1 : 1}, ${photo.flipY ? -1 : 1}) scale(${photo.zoom})`,
+                          transform: !photo.rotation && !photo.flipX && !photo.flipY && photo.zoom === 1 ? undefined : `rotate(${photo.rotation}deg) scale(${rotationCoverScale(imageCellWidth, imageCellHeight, format.ratio, photo.displayMode, photo.rotation)}) scale(${photo.flipX ? -1 : 1}, ${photo.flipY ? -1 : 1}) scale(${photo.zoom})`,
                           transformOrigin: "center",
                           filter: getPhotoCssFilter(photo.filters, canvasScale),
                           opacity: (photoFilters?.opacity ?? 100) / 100,
@@ -490,7 +480,7 @@ export function FabricCanvasComponent({
                       }}
                       aria-label={`Drag photo ${index + 1} to another slot`}
                       title="Drag to move or swap this photo"
-                      className="studio-move absolute left-2 top-2 flex h-8 w-8 touch-none cursor-grab items-center justify-center rounded-full bg-black/55 text-sm text-white shadow transition-opacity hover:bg-black/75 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-white md:opacity-0 md:group-hover:opacity-100"
+                      className="studio-move absolute left-2 top-2 flex h-8 w-8 touch-none cursor-grab items-center justify-center rounded-full bg-black/55 text-sm text-white shadow hover:bg-black/75 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-white md:opacity-0 md:group-hover:opacity-100"
                     >
                       ⠿
                     </button>}
@@ -504,7 +494,7 @@ export function FabricCanvasComponent({
                       }}
                       onPointerDown={(event) => event.stopPropagation()}
                       aria-label={`Remove photo ${index + 1}`}
-                      className="studio-remove absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-sm font-semibold text-white shadow transition-colors hover:bg-black/85 focus:outline-none focus:ring-2 focus:ring-white"
+                      className="studio-remove absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-sm font-semibold text-white shadow hover:bg-black/85 focus:outline-none focus:ring-2 focus:ring-white"
                     >
                       ×
                     </button>}
@@ -541,10 +531,12 @@ export function FabricCanvasComponent({
           {[...elements].filter((element) => element.visible !== false).sort((a, b) => a.zIndex - b.zIndex).map((element) => {
             const assetName = getCatalogElement(element.assetId)?.name ?? "Decorative";
             return (
+            // biome-ignore lint/a11y/useSemanticElements: A native button cannot contain the resize button.
             <div
               key={element.id}
               data-artwork-element-id={element.id}
-              role={readOnly ? undefined : "button"}
+              role="button"
+              aria-disabled={readOnly}
               tabIndex={readOnly ? undefined : 0}
               aria-label={`${assetName} element${selectedElementId === element.id ? ", selected" : ""}`}
               aria-pressed={selectedElementId === element.id}
@@ -571,7 +563,6 @@ export function FabricCanvasComponent({
                 if (element.locked) return;
                 const rect = canvasRef.current?.getBoundingClientRect();
                 if (!rect) return;
-                beginHistoryTransaction();
                 activeElementDragRef.current = {
                   elementId: element.id,
                   pointerId: event.pointerId,
@@ -590,24 +581,13 @@ export function FabricCanvasComponent({
               onPointerMove={(event) => {
                 const drag = activeElementDragRef.current;
                 if (!drag || drag.elementId !== element.id || drag.pointerId !== event.pointerId || drag.mode !== "move") return;
+                if (!dragging(drag, event)) return;
                 const width = Math.min(1, Math.max(0.02, drag.width));
                 const height = Math.min(1, Math.max(0.02, drag.height));
                 updateElement(element.id, {
                   x: clampPosition(drag.x + (event.clientX - drag.startX) / drag.canvasWidth, width),
                   y: clampPosition(drag.y + (event.clientY - drag.startY) / drag.canvasHeight, height),
                 }, "transient");
-              }}
-              onPointerUp={(event) => {
-                const drag = activeElementDragRef.current;
-                if (drag?.pointerId !== event.pointerId || drag.elementId !== element.id) return;
-                activeElementDragRef.current = null;
-                finishHistoryTransaction();
-              }}
-              onPointerCancel={(event) => {
-                const drag = activeElementDragRef.current;
-                if (drag?.pointerId !== event.pointerId || drag.elementId !== element.id) return;
-                activeElementDragRef.current = null;
-                finishHistoryTransaction();
               }}
               className={`absolute touch-none select-none ${readOnly ? "pointer-events-none" : `pointer-events-auto ${element.locked ? "cursor-default" : "cursor-move"} ${selectedElementId === element.id ? "outline outline-2 outline-offset-2 outline-redwell-500" : "hover:outline hover:outline-1 hover:outline-offset-1 hover:outline-redwell-300"}`}`}
               style={{
@@ -633,7 +613,6 @@ export function FabricCanvasComponent({
                     if (event.button !== 0) return;
                     const rect = canvasRef.current?.getBoundingClientRect();
                     if (!rect) return;
-                    beginHistoryTransaction();
                     activeElementDragRef.current = {
                       elementId: element.id,
                       pointerId: event.pointerId,
@@ -652,6 +631,7 @@ export function FabricCanvasComponent({
                   onPointerMove={(event) => {
                     const drag = activeElementDragRef.current;
                     if (!drag || drag.elementId !== element.id || drag.pointerId !== event.pointerId || drag.mode !== "resize") return;
+                    if (!dragging(drag, event)) return;
                     const startPixelSize = Math.min(drag.width * drag.canvasWidth, drag.height * drag.canvasHeight);
                     const deltaSize = Math.max(event.clientX - drag.startX, event.clientY - drag.startY);
                     const maxWidth = 2 * Math.min(element.x, 1 - element.x) * drag.canvasWidth;
@@ -663,18 +643,6 @@ export function FabricCanvasComponent({
                       height: Math.min(0.96, pixelSize / drag.canvasHeight),
                     }, "transient");
                   }}
-                  onPointerUp={(event) => {
-                    const drag = activeElementDragRef.current;
-                    if (drag?.pointerId !== event.pointerId || drag.elementId !== element.id) return;
-                    activeElementDragRef.current = null;
-                    finishHistoryTransaction();
-                  }}
-                  onPointerCancel={(event) => {
-                    const drag = activeElementDragRef.current;
-                    if (drag?.pointerId !== event.pointerId || drag.elementId !== element.id) return;
-                    activeElementDragRef.current = null;
-                    finishHistoryTransaction();
-                  }}
                   className="absolute -bottom-2 -right-2 z-50 h-6 w-6 touch-none rounded-full border-2 border-white bg-redwell-600 shadow md:h-4 md:w-4"
                 />
               )}
@@ -685,17 +653,19 @@ export function FabricCanvasComponent({
           {storyText.filter((item) => item.visible !== false).map((item) => {
             const isEditing = editingStoryTextId === item.id;
             return (
+            // biome-ignore lint/a11y/noStaticElementInteractions: The selectable text button becomes a textbox during inline editing.
+            // biome-ignore lint/a11y/useAriaPropsSupportedByRole: Each conditional role gets its corresponding ARIA attributes.
             <div
               key={item.id}
               ref={isEditing ? storyTextEditRef : undefined}
               data-story-text-id={item.id}
-              role={readOnly ? undefined : isEditing ? "textbox" : "button"}
+              role={isEditing ? "textbox" : "button"}
+              aria-disabled={readOnly}
               tabIndex={readOnly ? undefined : 0}
               contentEditable={!readOnly && isEditing && !item.locked}
               suppressContentEditableWarning
-              aria-multiline={isEditing}
               aria-label={`Edit ${item.role}: ${item.text || "empty text block"}`}
-              aria-pressed={!isEditing ? selectedStoryTextId === item.id : undefined}
+              {...(isEditing ? { "aria-multiline": true } : { "aria-pressed": selectedStoryTextId === item.id })}
               onDoubleClick={(event) => {
                 if (readOnly || item.locked) return;
                 event.preventDefault();
@@ -745,7 +715,6 @@ export function FabricCanvasComponent({
                 if (item.locked || isEditing) return;
                 const rect = canvasRef.current?.getBoundingClientRect();
                 if (!rect) return;
-                beginHistoryTransaction();
                 activeStoryTextDragRef.current = {
                   textId: item.id,
                   pointerId: event.pointerId,
@@ -753,8 +722,8 @@ export function FabricCanvasComponent({
                   startY: event.clientY,
                   x: item.x,
                   y: item.y,
-                  width: event.currentTarget.offsetWidth / Math.max(rect.width, 1),
-                  height: event.currentTarget.offsetHeight / Math.max(rect.height, 1),
+                  width: event.currentTarget.getBoundingClientRect().width / Math.max(rect.width, 1),
+                  height: event.currentTarget.getBoundingClientRect().height / Math.max(rect.height, 1),
                   canvasWidth: rect.width,
                   canvasHeight: rect.height,
                 };
@@ -763,22 +732,11 @@ export function FabricCanvasComponent({
               onPointerMove={(event) => {
                 const drag = activeStoryTextDragRef.current;
                 if (!drag || drag.textId !== item.id || drag.pointerId !== event.pointerId) return;
+                if (!dragging(drag, event)) return;
                 updateStoryText(item.id, {
                   x: Math.max(0, Math.min(1 - drag.width, drag.x + (event.clientX - drag.startX) / drag.canvasWidth)),
                   y: Math.max(0, Math.min(1 - drag.height, drag.y + (event.clientY - drag.startY) / drag.canvasHeight)),
                 }, "transient");
-              }}
-              onPointerUp={(event) => {
-                const drag = activeStoryTextDragRef.current;
-                if (drag?.textId !== item.id || drag.pointerId !== event.pointerId) return;
-                activeStoryTextDragRef.current = null;
-                finishHistoryTransaction();
-              }}
-              onPointerCancel={(event) => {
-                const drag = activeStoryTextDragRef.current;
-                if (drag?.textId !== item.id || drag.pointerId !== event.pointerId) return;
-                activeStoryTextDragRef.current = null;
-                finishHistoryTransaction();
               }}
               className={`absolute z-10 inline-block w-max touch-none whitespace-pre-wrap ${isEditing ? "select-text" : "select-none"} ${readOnly ? "pointer-events-none" : `pointer-events-auto ${isEditing ? "cursor-text" : "cursor-move"}`}`}
               style={{
@@ -806,40 +764,6 @@ export function FabricCanvasComponent({
             );
           })}
 
-          {!readOnly && selectedPhoto && selectedPhotoCell && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute z-[1000] rounded-sm border-2 border-redwell-500"
-              style={{
-                left: `${selectedPhotoCell.x * 100}%`,
-                top: `${selectedPhotoCell.y * 100}%`,
-                width: `${selectedPhotoCell.width * 100}%`,
-                height: `${selectedPhotoCell.height * 100}%`,
-                transform: selectedPhotoCell.rotation ? `rotate(${selectedPhotoCell.rotation}deg)` : undefined,
-              }}
-            />
-          )}
-          {!readOnly && selectedElement && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute z-[1000] border-2 border-redwell-500"
-              style={{
-                left: `${selectedElement.x * 100}%`,
-                top: `${selectedElement.y * 100}%`,
-                width: `${selectedElement.width * 100}%`,
-                height: `${selectedElement.height * 100}%`,
-                transform: `translate(-50%, -50%) rotate(${selectedElement.rotation}deg) scale(${selectedElement.scaleX * (selectedElement.flipX ? -1 : 1)}, ${selectedElement.scaleY * (selectedElement.flipY ? -1 : 1)})`,
-                transformOrigin: "center",
-              }}
-            />
-          )}
-          {!readOnly && selectedStoryTextBounds && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute z-[1001] border-2 border-redwell-500"
-              style={{ ...selectedStoryTextBounds, boxSizing: "border-box" }}
-            />
-          )}
           {!readOnly && photos.length === 0 && storyText.length === 0 && elements.length === 0 && layout.cells.length > 0 && (
             <div className="pointer-events-none absolute inset-x-0 top-1/2 z-[1002] flex -translate-y-1/2 flex-col items-center px-4 text-center">
               <p className="text-sm font-semibold text-gray-800">Add your first photo</p>

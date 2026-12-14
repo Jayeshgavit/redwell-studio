@@ -1,179 +1,212 @@
 "use client";
 
-/**
- * canvas-viewport.tsx
- *
- * A container that applies a CSS transform (zoom + pan) to its children
- * while keeping the scrollable workspace contained.
- *
- * Supported interactions (all viewport-only, no document mutation):
- *   - Wheel over workspace → zoom centred on cursor
- *   - Ctrl/Cmd + wheel    → left to the browser
- *   - Space + left drag   → pan
- *   - Middle-mouse drag   → pan
- *   - Arrow keys (future) → pan
- */
-
 import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-  type WheelEvent,
-  type PointerEvent as ReactPointerEvent,
+  useCallback, useEffect, useLayoutEffect, useRef, useState,
+  type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent,
 } from "react";
-import type { ViewportControls } from "./use-viewport";
+import { createPortal } from "react-dom";
+import { CanvasViewportControls } from "./canvas-viewport-controls";
+import { useViewport, wheelScale } from "./use-viewport";
 
 interface CanvasViewportProps {
   children: ReactNode;
-  viewport: ViewportControls;
-  /** Called whenever the viewport container is resized. */
-  onContainerResize?: (width: number, height: number) => void;
+  controlsHost: HTMLDivElement | null;
+  width: number;
+  height: number;
+  onDeselect: () => void;
 }
 
-/** Wheel-zoom sensitivity (fraction of zoom per pixel of deltaY). */
-const WHEEL_SENSITIVITY = 0.004;
+type Point = { x: number; y: number };
 
-export function CanvasViewport({ children, viewport, onContainerResize }: CanvasViewportProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const { state, zoomAround, setPan } = viewport;
+function focus(points: Map<number, Point>) {
+  const [a, b] = points.values();
+  if (!b) return { ...a, distance: 0 };
+  return {
+    x: (a.x + b.x) / 2, y: (a.y + b.y) / 2,
+    distance: Math.hypot(b.x - a.x, b.y - a.y),
+  };
+}
 
-  // ── Pan gesture tracking ────────────────────────────────────────────────
-  const panRef = useRef<{
-    pointerId: number;
-    startClientX: number;
-    startClientY: number;
-    startPanX: number;
-    startPanY: number;
-  } | null>(null);
+// Keep view state below the editor. Zooming only updates the stage and its
+// controls, leaving the artwork, inspector and slide thumbnails mounted as-is.
+export function CanvasViewport({ children, controlsHost, width, height, onDeselect }: CanvasViewportProps) {
+  const container = useRef<HTMLElement>(null);
+  const viewport = useViewport();
+  const { state, fitToContainer, zoomAround, pan, zoomIn, zoomOut } = viewport;
+  const { zoom, panX, panY, isFitted } = state;
+  const [hand, setHand] = useState(false);
+  const [space, setSpace] = useState(false);
+  const [panning, setPanning] = useState(false);
+  const points = useRef(new Map<number, Point>());
+  const gesture = useRef<ReturnType<typeof focus> | null>(null);
+  const suppressClick = useRef(false);
+  const zoomRef = useRef(zoom);
+  useLayoutEffect(() => { zoomRef.current = zoom; }, [zoom]);
 
-  const spaceHeldRef = useRef(false);
-  const isPanningRef = useRef(false);
-  // Reactive cursor state (refs alone won't trigger re-render)
-  const [cursor, setCursor] = useState<string | undefined>(undefined);
+  const fit = useCallback(() => {
+    const stage = container.current;
+    if (stage) fitToContainer(stage.clientWidth, stage.clientHeight, width, height);
+  }, [fitToContainer, width, height]);
 
-  // ── ResizeObserver ──────────────────────────────────────────────────────
+  useLayoutEffect(() => { fit(); }, [fit]);
   useLayoutEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const measure = () => {
-      onContainerResize?.(container.clientWidth, container.clientHeight);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(container);
-    return () => ro.disconnect();
-  }, [onContainerResize]);
+    if (!isFitted || !container.current) return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(container.current);
+    return () => observer.disconnect();
+  }, [isFitted, fit]);
 
-  // ── Space key tracking ──────────────────────────────────────────────────
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === "Space" && !isTypingTarget(e.target)) {
-        spaceHeldRef.current = true;
-        if (!isPanningRef.current) setCursor("grab");
-      }
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code === "Space") {
-        spaceHeldRef.current = false;
-        if (!isPanningRef.current) setCursor(undefined);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("keyup", onKeyUp, true);
+    const stage = container.current;
+    if (!stage) return;
+    let frame = 0;
+    let factor = 1;
+    let x = 0;
+    let y = 0;
+    function wheel(event: WheelEvent) {
+      if (!stage || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      if (points.current.size) return;
+      x = event.clientX;
+      y = event.clientY;
+      factor *= wheelScale(event.deltaY || event.deltaX, event.deltaMode);
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const rect = stage.getBoundingClientRect();
+        zoomAround(zoomRef.current * (factor - 1), x - rect.left, y - rect.top, rect.width, rect.height);
+        factor = 1;
+      });
+    }
+    stage.addEventListener("wheel", wheel, { passive: false });
     return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("keyup", onKeyUp, true);
+      stage.removeEventListener("wheel", wheel);
+      cancelAnimationFrame(frame);
+    };
+  }, [zoomAround]);
+
+  useEffect(() => {
+    const reset = () => {
+      points.current.clear();
+      gesture.current = null;
+      setSpace(false);
+      setPanning(false);
+    };
+    const down = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || event.isComposing) return;
+      if (event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || event.target.closest("input,textarea,select,dialog,[role=dialog]"))) return;
+      if (event.key === "Escape") setHand(false);
+      if (event.code === "Space") {
+        const overStage = container.current?.matches(":hover");
+        if (!overStage && event.target instanceof HTMLElement && event.target.closest("button,a,[role=button],[data-slot-index]")) return;
+        if (event.target === document.body || event.target === container.current) event.preventDefault();
+        setSpace(true);
+      }
+    };
+    const up = (event: KeyboardEvent) => {
+      if (event.code === "Space") setSpace(false);
+    };
+    // A click on a locked layer may finish outside the stage without capture.
+    const release = (event: PointerEvent) => {
+      if (!gesture.current) points.current.delete(event.pointerId);
+    };
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    window.addEventListener("keydown", down, true);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", reset);
+    return () => {
+      window.removeEventListener("keydown", down, true);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", reset);
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
     };
   }, []);
 
-  // ── Wheel ───────────────────────────────────────────────────────────────
-  const handleWheel = (e: WheelEvent<HTMLDivElement>) => {
-    if (e.ctrlKey || e.metaKey) return;
-    e.preventDefault();
-    const container = containerRef.current;
-    if (!container) return;
-    const rect = container.getBoundingClientRect();
-    const cx = e.clientX - rect.left;
-    const cy = e.clientY - rect.top;
-    const delta = -(e.deltaY || e.deltaX) * WHEEL_SENSITIVITY;
-    zoomAround(delta, cx, cy, container.clientWidth, container.clientHeight);
-  };
+  function start(event: ReactPointerEvent<HTMLElement>) {
+    if (event.button !== 0 && event.button !== 1) return;
+    const stage = event.currentTarget;
+    const active = points.current;
+    if (!active.size) suppressClick.current = false;
+    active.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const background = event.target === stage;
+    if (!hand && !space && !background && event.button !== 1 && active.size === 1) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressClick.current = true;
+    if (background && !hand && !space && active.size === 1 && event.button === 0) onDeselect();
+    for (const id of active.keys()) stage.setPointerCapture(id);
+    gesture.current = focus(active);
+    setPanning(true);
+  }
 
-  // ── Pointer events for panning ─────────────────────────────────────────
-  const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const isMiddle = e.button === 1;
-    const isSpaceLeft = e.button === 0 && spaceHeldRef.current;
-    if (!isMiddle && !isSpaceLeft) return;
+  function move(event: ReactPointerEvent<HTMLElement>) {
+    const active = points.current;
+    if (!active.has(event.pointerId)) return;
+    active.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const previous = gesture.current;
+    if (!previous) return;
+    event.stopPropagation();
+    const next = focus(active);
+    if (previous.distance > 1 && next.distance > 1) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      zoomAround(zoomRef.current * (next.distance / previous.distance - 1),
+        previous.x - rect.left, previous.y - rect.top, rect.width, rect.height);
+    }
+    pan(next.x - previous.x, next.y - previous.y);
+    gesture.current = next;
+  }
 
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    isPanningRef.current = true;
-    setCursor("grabbing");
-    panRef.current = {
-      pointerId: e.pointerId,
-      startClientX: e.clientX,
-      startClientY: e.clientY,
-      startPanX: state.panX,
-      startPanY: state.panY,
-    };
-  };
+  function end(event: ReactPointerEvent<HTMLElement>) {
+    const active = points.current;
+    if (!active.delete(event.pointerId) || !gesture.current) return;
+    gesture.current = active.size ? focus(active) : null;
+    if (!active.size) setPanning(false);
+  }
 
-  const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const ps = panRef.current;
-    if (!ps || ps.pointerId !== e.pointerId) return;
-
-    const dx = e.clientX - ps.startClientX;
-    const dy = e.clientY - ps.startClientY;
-    setPan(ps.startPanX + dx, ps.startPanY + dy);
-  };
-
-  const endPan = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const ps = panRef.current;
-    if (!ps || ps.pointerId !== e.pointerId) return;
-    e.currentTarget.releasePointerCapture(e.pointerId);
-    panRef.current = null;
-    isPanningRef.current = false;
-    setCursor(spaceHeldRef.current ? "grab" : undefined);
-  };
-
-
-  // ── Transform ───────────────────────────────────────────────────────────
-  const { zoom, panX, panY } = state;
-  const innerStyle: CSSProperties = {
-    transform: `translate(${panX}px, ${panY}px) scale(${zoom})`,
-    transformOrigin: "center center",
-  };
+  const step = 20 * (zoom / Math.pow(2, Math.floor(Math.log2(zoom))));
+  const style = {
+    "--canvas-zoom": zoom,
+    backgroundSize: `${step}px ${step}px`,
+    backgroundPosition: `calc(50% + ${panX}px) calc(50% + ${panY}px)`,
+  } as CSSProperties;
 
   return (
-    <div
-      ref={containerRef}
-      role="region"
-      aria-label="Canvas workspace. Scroll to zoom. Hold Space and drag, or use the middle mouse button, to pan."
-      onWheel={handleWheel}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={endPan}
-      onPointerCancel={endPan}
-      style={{ cursor }}
-      // overflow-hidden keeps zoomed canvas inside the workspace
-      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-brand-neutral"
-    >
-      {/* This div is the CSS-transform target. Canvas content is rendered at
-          its natural size; zoom only affects presentation. */}
-      <div style={innerStyle} className="flex shrink-0 items-center justify-center">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function isTypingTarget(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) return false;
-  return (
-    target.isContentEditable ||
-    ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
+    <>
+      {controlsHost && createPortal(
+        <CanvasViewportControls viewport={viewport} onFit={fit} hand={hand} onHand={() => setHand(value => !value)} />,
+        controlsHost
+      )}
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: The keyboard pan and zoom shortcuts require a focused stage. */}
+      <section ref={container} tabIndex={0}
+        aria-label="Canvas workspace. Scroll or pinch to zoom. Hold Space and drag to pan."
+        className="studio-stage relative flex h-full w-full items-center justify-center overflow-hidden"
+        style={style} data-pan={panning ? "active" : hand || space ? "ready" : undefined}
+        onPointerDownCapture={start} onPointerMoveCapture={move}
+        onPointerUpCapture={end} onPointerCancelCapture={end}
+        onLostPointerCapture={event => { if (event.target === event.currentTarget) end(event); }}
+        onClickCapture={event => {
+          if (suppressClick.current && event.detail) event.stopPropagation();
+        }}
+        onKeyDown={event => {
+          if (event.target !== event.currentTarget || event.ctrlKey || event.metaKey || event.altKey) return;
+          const shortcuts: Record<string, () => void> = {
+            "+": zoomIn, "=": zoomIn, "-": zoomOut, "0": fit,
+            ArrowLeft: () => pan(40, 0), ArrowRight: () => pan(-40, 0),
+            ArrowUp: () => pan(0, 40), ArrowDown: () => pan(0, -40),
+          };
+          if (Object.hasOwn(shortcuts, event.key)) {
+            event.preventDefault();
+            shortcuts[event.key]();
+          }
+        }}>
+        <div className="flex shrink-0 items-center justify-center"
+          style={{ transform: `translate(${panX}px, ${panY}px) scale(${zoom})` }}>
+          {children}
+        </div>
+      </section>
+    </>
   );
 }

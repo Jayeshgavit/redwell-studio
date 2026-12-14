@@ -24,6 +24,27 @@ vm.runInThisContext(`(function(require,module,exports){${output}\n})`, { filenam
 const { getFitZoom, useViewport } = moduleUnderTest.exports;
 const formats = [[1080, 1080], [1080, 1350], [1080, 1920], [1920, 1080]];
 
+test("wheel input normalizes lines and pages and bounds large trackpad deltas", () => {
+  const { wheelScale } = moduleUnderTest.exports;
+  assert.equal(wheelScale(3, 1), wheelScale(48, 0));
+  assert.equal(wheelScale(1, 2), wheelScale(3000, 0));
+  assert.ok(wheelScale(100, 0) > 0.8);
+  assert.ok(wheelScale(-100, 0) < 1.2);
+});
+
+test("fine zoom crosses 100% and keeps the pointer over the same artwork point", () => {
+  state = undefined;
+  const view = useViewport();
+  view.setPan(40, -30);
+  view.zoomAround(.002, 650, 320, 1000, 600);
+  assert.equal(state.zoom, 1.002);
+  assert.ok(Math.abs((150 - state.panX) / state.zoom - 110) < 1e-9);
+  assert.ok(Math.abs((20 - state.panY) / state.zoom - 50) < 1e-9);
+  const x = state.panX / state.zoom;
+  view.zoomIn();
+  assert.ok(Math.abs(state.panX / state.zoom - x) < 1e-9);
+});
+
 test("all formats fit measured desktop, laptop, mobile and short stages", () => {
   // Stage dimensions exclude chrome; test both width and height constraints.
   for (const [width, height] of [[1552, 880], [1030, 610], [680, 490], [390, 240], [320, 80], [40, 20], [4800, 2000], [10000, 6000]]) {

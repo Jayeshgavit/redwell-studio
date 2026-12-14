@@ -82,6 +82,7 @@ export function createPhotoFilterPreset(preset: PhotoFilterPreset): ResolvedPhot
 export function getPhotoCssFilter(filters?: PhotoFilters, pixelRatio = 1) {
   const value = resolvePhotoFilters(filters);
   const brightness = clamp((value.brightness / 100) * (1 + value.exposure / 100), 0, 3);
+  if (brightness === 1 && value.contrast === 100 && value.saturation === 100 && !value.blur) return "none";
   return `brightness(${brightness}) contrast(${value.contrast / 100}) saturate(${value.saturation / 100}) blur(${value.blur * pixelRatio}px)`;
 }
 
