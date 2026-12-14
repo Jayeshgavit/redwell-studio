@@ -2,7 +2,7 @@
 
 import { resolveCreativeLayout } from "./carousel-composition";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./studio.css";
 import { IconCrop, IconPalette, IconChevronDown, IconLayoutCollage } from "@tabler/icons-react";
 import { TopBar } from "./top-bar";
@@ -33,9 +33,7 @@ import type { CanvasElement, CarouselStoryTextItem } from "@/types/editor";
 import { getArtworkImageSources, getArtworkLayerStack, type ArtworkLayerEntry } from "./artwork-composition";
 import { getCatalogElement } from "./elements/catalog";
 import type { ArtworkLayerItem } from "./artwork-layers-panel";
-import { useViewport } from "./use-viewport";
 import { CanvasViewport } from "./canvas-viewport";
-import { CanvasViewportControls } from "./canvas-viewport-controls";
 import {
   parseLivePreviewMessage,
   type LivePreviewMessage,
@@ -71,10 +69,8 @@ function EditorContent({ saveNotice }: { saveNotice?: React.ReactNode }) {
   const previewChannelRef = useRef<BroadcastChannel | null>(null);
   const publishedPreviewSourcesRef = useRef(new Set<string>());
   const previewSendGenerationRef = useRef(0);
-  // Viewport zoom/pan — completely isolated from document state
-  const viewport = useViewport();
-  // Track the raw size of the canvas container area (without zoom applied)
-  const [canvasContainerSize, setCanvasContainerSize] = useState<{ width: number; height: number } | null>(null);
+  const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null);
+  const [stageVersion, resetStage] = useState(0);
   const {
     photos,
     slotAssignments,
@@ -188,6 +184,7 @@ function EditorContent({ saveNotice }: { saveNotice?: React.ReactNode }) {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || isTypingTarget(event.target)) return;
+      if (event.key === "Escape" && !document.querySelector('[role="dialog"], dialog[open]')) setSelectedLayer(null);
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
 
       const key = event.key.toLowerCase();
@@ -391,36 +388,6 @@ function EditorContent({ saveNotice }: { saveNotice?: React.ReactNode }) {
       slide.photos.length === 0 && slide.elements.length === 0 && !(slide.storyText ?? []).some((item) => item.text.trim())
     );
 
-  // Both modes render at document dimensions: 100% remains stable on resize.
-  const { fitToContainer } = viewport;
-  const { width: canvasWidth, height: canvasHeight } = currentFormat;
-  const previousCanvasRef = useRef("");
-  const canvasKey = `${documentMode}:${canvasWidth}:${canvasHeight}`;
-
-  const handleFitToCanvas = useCallback(() => {
-    if (!canvasContainerSize) return;
-    fitToContainer(
-      canvasContainerSize.width,
-      canvasContainerSize.height,
-      canvasWidth,
-      canvasHeight
-    );
-  }, [canvasContainerSize, canvasWidth, canvasHeight, fitToContainer]);
-
-  useLayoutEffect(() => {
-    if (!canvasContainerSize || canvasContainerSize.width <= 0 || canvasContainerSize.height <= 0) return;
-    // ResizeObserver measures the stage after chrome, dock and filmstrip layout.
-    // Keep Fit live, but leave manual zoom/pan alone until Fit or a format/mode change.
-    if (viewport.state.isFitted || previousCanvasRef.current !== canvasKey) handleFitToCanvas();
-    previousCanvasRef.current = canvasKey;
-  }, [canvasContainerSize, canvasKey, handleFitToCanvas, viewport.state.isFitted]);
-
-  const handleContainerResize = useCallback((width: number, height: number) => {
-    setCanvasContainerSize((previous) => previous?.width === width && previous.height === height
-      ? previous
-      : { width, height });
-  }, []);
-
   const handleOpenPanel = (tool: EditorTool) => {
     setActiveTool(tool);
     setOpenPanelIds((current) => current.includes(tool) ? current : [...current, tool]);
@@ -436,7 +403,7 @@ function EditorContent({ saveNotice }: { saveNotice?: React.ReactNode }) {
 
   const handlePhotoSelect = (photoId: string | null) => {
     if (photoId) {
-      setSelectedLayer({ kind: "photo", id: photoId });
+      setSelectedLayer(current => current?.kind === "photo" && current.id === photoId ? current : { kind: "photo", id: photoId });
       handleOpenPanel("photos");
     } else {
       setSelectedLayer((current) => current?.kind === "photo" ? null : current);
@@ -445,7 +412,7 @@ function EditorContent({ saveNotice }: { saveNotice?: React.ReactNode }) {
 
   const handleElementSelect = (elementId: string | null) => {
     if (elementId) {
-      setSelectedLayer({ kind: "element", id: elementId });
+      setSelectedLayer(current => current?.kind === "element" && current.id === elementId ? current : { kind: "element", id: elementId });
       handleOpenPanel("elements");
     } else {
       setSelectedLayer((current) => current?.kind === "element" ? null : current);
@@ -454,7 +421,7 @@ function EditorContent({ saveNotice }: { saveNotice?: React.ReactNode }) {
 
   const handleStoryTextSelect = (textId: string | null) => {
     if (textId) {
-      setSelectedLayer({ kind: "storyText", id: textId });
+      setSelectedLayer(current => current?.kind === "storyText" && current.id === textId ? current : { kind: "storyText", id: textId });
       handleOpenPanel("design");
     } else {
       setSelectedLayer((current) => current?.kind === "storyText" ? null : current);
@@ -732,7 +699,7 @@ function EditorContent({ saveNotice }: { saveNotice?: React.ReactNode }) {
     clearProject();
     setSelectedLayer(null);
     setIsClearProjectOpen(false);
-    handleFitToCanvas();
+    resetStage(version => version + 1);
   };
   const handleNewProject = () => {
     const hasWork = isCollage
@@ -782,23 +749,23 @@ function EditorContent({ saveNotice }: { saveNotice?: React.ReactNode }) {
             {!isCollage && <div className="editor-controls flex shrink-0 border-b border-brand-border bg-brand-paper px-3 py-1.5">
               <div className="carousel-controls-row flex w-full min-w-0 items-center justify-between gap-2">
                 <div className="carousel-controls-actions flex min-w-0 items-center gap-1">
-                  <select aria-label="Format for all carousel slides" value={canvasFormatId} onChange={(event) => selectCanvasFormat(event.target.value)} className="h-9 min-w-0 rounded border border-brand-border bg-brand-surface px-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent">
-                    {CANVAS_FORMATS.map((format) => <option key={format.id} value={format.id}>{format.name} · All slides</option>)}
+                  <select aria-label="Format for all carousel slides" title="Format for all carousel slides" value={canvasFormatId} onChange={(event) => selectCanvasFormat(event.target.value)} className="h-9 min-w-0 rounded border border-brand-border bg-brand-surface px-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent">
+                    {CANVAS_FORMATS.map((format) => <option key={format.id} value={format.id}>{format.name}</option>)}
                   </select>
                   <button type="button" onClick={() => handleOpenPanel("style")} aria-expanded={activeTool === "style" && openPanelIds.includes("style")} aria-controls="dock-panel-style" data-active={activeTool === "style" && openPanelIds.includes("style")} title="Open theme and style controls" className="carousel-action carousel-action-secondary"><IconPalette size={15} aria-hidden="true" />Theme<span className="hidden xl:inline"> · {getCarouselTheme(carousel?.themeId)?.name ?? "Custom"}</span><IconChevronDown size={13} aria-hidden="true" /></button>
                   <button type="button" onClick={() => setIsTemplatePickerOpen(true)} aria-haspopup="dialog" aria-expanded={isTemplatePickerOpen} data-active={isTemplatePickerOpen} title={isUnstartedCarousel ? "Start with a story arc, then make it yours." : "Story templates"} className="carousel-action carousel-action-creative"><IconLayoutCollage size={15} aria-hidden="true" />{isUnstartedCarousel ? "Choose a story" : "Templates"}</button>
                   {isUnstartedCarousel && <button type="button" onClick={() => photoToolbarRef.current?.openPicker()} className="h-9 whitespace-nowrap rounded px-2 text-xs font-medium text-brand-muted hover:bg-brand-neutral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent">Add photos first</button>}
                 </div>
-                <CanvasViewportControls viewport={viewport} onFit={handleFitToCanvas} />
+                <div className="studio-view-tools" ref={setZoomHost} />
               </div>
             </div>}
             {isEmptyCollage && <div className="editor-onboarding hidden shrink-0 flex-wrap items-center justify-between gap-3 border-b border-brand-border bg-brand-surface px-3 py-2 sm:flex">
               <div className="min-w-0"><h1 className="text-lg font-semibold leading-tight tracking-[-0.04em] sm:text-2xl">Make room for your photos.</h1><p className="mt-1 hidden text-xs leading-relaxed text-brand-muted sm:block">Set your format above. Choose a layout or upload photos to start.</p></div>
               <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => handleOpenPanel("layouts")} className="h-9 rounded-md border border-brand-border px-3 text-xs font-semibold text-brand-ink hover:bg-brand-neutral focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent">Choose layout</button><button type="button" onClick={() => photoToolbarRef.current?.openPicker()} className="h-9 rounded-md bg-brand-ink px-3 text-xs font-semibold text-brand-surface hover:bg-brand-ink/85 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent">Add photos</button></div>
             </div>}
-            <div className="relative min-h-0 flex-1" style={{ "--canvas-zoom": viewport.state.zoom } as React.CSSProperties}>
-              {/* CanvasViewport applies CSS zoom+pan only — never modifies document data */}
-              <CanvasViewport viewport={viewport} onContainerResize={handleContainerResize}>
+            <div className="relative min-h-0 flex-1">
+              <CanvasViewport key={documentMode + stageVersion} controlsHost={zoomHost} width={currentFormat.width} height={currentFormat.height}
+                onDeselect={() => setSelectedLayer(null)}>
                 <FabricCanvasComponent
                   format={currentFormat}
                   layout={currentLayout}
@@ -833,7 +800,7 @@ function EditorContent({ saveNotice }: { saveNotice?: React.ReactNode }) {
                   {unplacedCount} unplaced
                 </button>
               ) : <span className="studio-count">{assignedPhotoCount}/{currentLayout.cells.length} filled</span>}
-              <CanvasViewportControls viewport={viewport} onFit={handleFitToCanvas} />
+              <div className="studio-view-tools" ref={setZoomHost} />
             </div>}
             {!isCollage && unplacedCount > 0 && <button type="button" className="studio-unplaced" onClick={() => handleOpenPanel("photos")}>
               {unplacedCount} unplaced · View photos

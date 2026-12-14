@@ -63,6 +63,18 @@ export function getFitZoom(containerWidth: number, containerHeight: number, canv
   );
 }
 
+/** Normalize wheel lines/pages and bound large mouse-wheel ticks at low zoom. */
+export function wheelScale(delta: number, mode: number) {
+  const pixels = delta * (mode === 1 ? 16 : mode === 2 ? 240 : 1);
+  return Math.exp(-Math.max(-180, Math.min(180, pixels)) * 0.0016);
+}
+
+function centerZoom(prev: ViewportState, zoom: number): ViewportState {
+  if (prev.zoom === zoom) return prev;
+  const ratio = zoom / prev.zoom;
+  return { zoom, panX: prev.panX * ratio, panY: prev.panY * ratio, isFitted: false };
+}
+
 export function useViewport(): ViewportControls {
   const [state, setState] = useState<ViewportState>({
     zoom: ZOOM_DEFAULT,
@@ -72,7 +84,7 @@ export function useViewport(): ViewportControls {
   });
 
   const setZoom = useCallback((zoom: number) => {
-    setState((prev) => ({ ...prev, zoom: snapNearOne(clampZoom(zoom)), isFitted: false }));
+    setState((prev) => centerZoom(prev, snapNearOne(clampZoom(zoom))));
   }, []);
 
   const setPan = useCallback((x: number, y: number) => {
@@ -82,14 +94,14 @@ export function useViewport(): ViewportControls {
   const zoomIn = useCallback(() => {
     setState((prev) => {
       const next = Math.max(prev.zoom, snapNearOne(clampZoom(prev.zoom + ZOOM_STEP)));
-      return { ...prev, zoom: next, isFitted: false };
+      return centerZoom(prev, next);
     });
   }, []);
 
   const zoomOut = useCallback(() => {
     setState((prev) => {
       const next = Math.min(prev.zoom, snapNearOne(clampZoom(prev.zoom - ZOOM_STEP, Math.max(ZOOM_MAX, prev.zoom))));
-      return { ...prev, zoom: next, isFitted: false };
+      return centerZoom(prev, next);
     });
   }, []);
 
@@ -102,7 +114,8 @@ export function useViewport(): ViewportControls {
   const zoomAround = useCallback(
     (delta: number, cx: number, cy: number, containerWidth: number, containerHeight: number) => {
       setState((prev) => {
-        const requestedZoom = snapNearOne(clampZoom(prev.zoom + delta, Math.max(ZOOM_MAX, prev.zoom)));
+        // Do not snap continuous gestures. Small trackpad deltas must cross 100%.
+        const requestedZoom = clampZoom(prev.zoom + delta, Math.max(ZOOM_MAX, prev.zoom));
         const nextZoom = delta < 0 ? Math.min(prev.zoom, requestedZoom) : Math.max(prev.zoom, requestedZoom);
         if (nextZoom === prev.zoom) return prev;
 
