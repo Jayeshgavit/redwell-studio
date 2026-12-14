@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { IconLock, IconUpload, IconFolder } from "@tabler/icons-react";
 import { GridLayouts } from "./grid-layouts";
 import { gridDefaults } from "./geometry";
+import { reelId, validReel } from "./reel-motion";
 import {
   unpack,
   checkImage,
@@ -28,6 +29,10 @@ const Editor = dynamic(() => import("../create/editor-shell").then((m) => m.Edit
 const Grid = dynamic(() => import("./grid"), {
   ssr: false,
   loading: () => <p role="status">Opening grid…</p>,
+});
+const ReelEditor = dynamic(() => import("./reel-editor"), {
+  ssr: false,
+  loading: () => <p role="status">Opening Reel editor…</p>,
 });
 const Gallery = dynamic(() => import("./template-gallery"), {
   loading: () => <p role="status">Loading templates…</p>,
@@ -148,6 +153,10 @@ export function Launcher({ tool }: { tool?: Tool }) {
       }
     }
     setBusy(false);
+    if (templateId === reelId && accepted.length < 2) {
+      setError([...errors, "Select at least two valid photos together to make a Reel."].join("\n"));
+      return;
+    }
     if (accepted.length > (active?.files.length || 0)) {
       const value = project(tool || "selection", accepted);
       if (tool === "grid") value.data = JSON.stringify({ ...gridDefaults, rows: gridRows });
@@ -168,7 +177,9 @@ export function Launcher({ tool }: { tool?: Tool }) {
           value.data,
           value.files.map((_, i) => String(i)),
         );
-        if (value.tool === "grid") {
+        if (value.templateId === reelId) {
+          if (!validReel(state, value.files.map((_, i) => String(i)))) throw Error();
+        } else if (value.tool === "grid") {
           if (
             !value.files[state.source] ||
             ![1080, 1350, 1440].includes(state.height) ||
@@ -237,7 +248,9 @@ export function Launcher({ tool }: { tool?: Tool }) {
   if (tool && session && !browsing) {
     return createPortal(
       <div className="rw-live">
-        {tool === "grid" ? (
+        {session.project.templateId === reelId ? (
+          <ReelEditor session={session} saveNotice={notice} />
+        ) : tool === "grid" ? (
           <Grid session={session} saveNotice={notice} />
         ) : (
           <Editor session={session} saveNotice={notice} />
@@ -397,7 +410,7 @@ export function Launcher({ tool }: { tool?: Tool }) {
         {saved.map((value) => (
           <div key={value.id}>
             <button type="button" onClick={() => resume(value)}>
-              {value.tool === "selection" ? "Photo selection" : tools[value.tool].name}
+              {value.templateId === reelId ? "Zoom Out Reel" : value.tool === "selection" ? "Photo selection" : tools[value.tool].name}
               <br />
               {new Date(value.updated).toLocaleString()} · {value.files.length} photos
             </button>

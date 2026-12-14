@@ -1,6 +1,9 @@
 "use client";
-import { useRef, useState } from "react";
-import { IconArrowUpRight, IconFolder, IconUpload } from "@tabler/icons-react";
+import { useMemo, useRef, useState } from "react";
+import { IconArrowUpRight, IconFolder, IconPlayerPlayFilled, IconUpload } from "@tabler/icons-react";
+import { makeReel, reelId } from "./reel-motion";
+import { ReelDemo } from "./reel-player";
+import "./reel.css";
 import {
   DEFAULT_COLLAGE_STYLE,
   type Photo,
@@ -58,11 +61,14 @@ export default function TemplateGallery({ samples, photos, busy, error, onDrafts
   const [group, filter] = useState("All");
   const [limit, more] = useState(6);
   const [selection, select] = useState<Template>();
+  const [motion, setMotion] = useState(false);
+  const demo = useMemo(() => makeReel(samples.slice(0, 5).map(id => "/assets/studio/" + id + ".webp")), [samples]);
   const [showError, setShowError] = useState(false);
   const modal = useRef<HTMLDialogElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const filtered = templates.filter((t) => group === "All" || t.category === group);
-  function choose(t?: Template) {
+  function choose(t?: Template, video = false) {
+    setMotion(video);
     select(t);
     setShowError(false);
     modal.current?.showModal();
@@ -77,7 +83,7 @@ export default function TemplateGallery({ samples, photos, busy, error, onDrafts
   function start(files: File[]) {
     if (!files.length && !photos.length) return;
     setShowError(true);
-    onChoose(selection?.id ?? "plain", files);
+    onChoose(motion ? reelId : selection?.id ?? "plain", files);
   }
   function preview(template: Template, complete = false) {
     const offset = templates.indexOf(template);
@@ -128,6 +134,15 @@ export default function TemplateGallery({ samples, photos, busy, error, onDrafts
           selection.
         </p>
       )}
+      <button type="button" className="reel-feature" onClick={() => choose(undefined, true)}>
+        <span aria-hidden="true" className="reel-cover" style={{backgroundImage: `url(${demo.clips[0].src})`}}>
+          <span style={{backgroundImage: `url(${demo.clips[1].src})`}}>
+            <span style={{backgroundImage: `url(${demo.clips[2].src})`}} />
+          </span>
+        </span>
+        <span><strong>Zoom Out Reel</strong><small>Motion template · 2–10 photos · MP4</small></span>
+        <IconPlayerPlayFilled size={20} aria-hidden="true" />
+      </button>
       <div className="rw-categories">
         {groups.map((label) => (
           <button
@@ -169,18 +184,24 @@ export default function TemplateGallery({ samples, photos, busy, error, onDrafts
       <dialog
         ref={modal}
         className="rw-template-dialog"
+        onClose={() => setMotion(false)}
         aria-labelledby="rw-selected"
         onCancel={(e) => {
           if (busy) e.preventDefault();
         }}
       >
         <div className="rw-gallery-bar">
-          <h2 id="rw-selected">{selection?.name ?? "Start blank"}</h2>
+          <h2 id="rw-selected">{motion ? "Zoom Out Reel" : selection?.name ?? "Start blank"}</h2>
           <button disabled={busy} type="button" onClick={() => modal.current?.close()}>
             Back to templates
           </button>
         </div>
-        {selection ? (
+        {motion ? (
+          <>
+            <p>Each photo shrinks into the next. Choose 2–10 photos, set the corners and pace, then export a silent MP4.</p>
+            <ReelDemo reel={demo} />
+          </>
+        ) : selection ? (
           <>
             <div className="rw-gallery-bar rw-sequence-bar">
               <p>
@@ -217,7 +238,7 @@ export default function TemplateGallery({ samples, photos, busy, error, onDrafts
           }}
         />
         <div className="rw-add">
-          {photos.length > 0 && (
+          {photos.length >= (motion ? 2 : 1) && (
             <button
               type="button"
               className="site-button site-button-red"
