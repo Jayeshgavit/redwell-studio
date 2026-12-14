@@ -1,7 +1,8 @@
 import { SiteFrame } from "@/components/public/site";
 import { getSiteOrigin, publicMetadata } from "@/lib/public-site";
-import { keys, tools, type Tool } from "./projects";
+import { tools, type Tool } from "./projects";
 import { Launcher } from "./launcher";
+import { ToolGuide } from "./tool-guide";
 import "./tools.css";
 import "./grid.css";
 
@@ -54,18 +55,7 @@ export function Landing({ tool, children }: { tool?: Tool; children?: React.Reac
             <p>{tool ? entry.summary : "Three free photo tools. No sign-up, no watermarks."}</p>
           </div>
           <Launcher tool={tool} />
-          <section id="features" className="rw-notes">
-            <span>Studio notes</span>
-            {(tool ? [tool] : keys).map((key) => (
-              <article key={key}>
-                <h2>
-                  <a href={tools[key].path}>{tools[key].name}</a>
-                </h2>
-                <p>{tools[key].guide}</p>
-              </article>
-            ))}
-          </section>
-          <aside hidden data-ad-slot="after-guide" aria-label="Advertisement" />
+          {tool && <ToolGuide tool={tool} />}
         </div>
         {children}
       </main>

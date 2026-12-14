@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="108" viewBox="0 0 480 108">
+  <defs>
+    <pattern id="gingham" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path fill="#ffefd7" d="M0 0h36v36H0z"/>
+      <path fill="#cb352b" opacity=".55" d="M0 0h18v36H0z"/>
+      <path fill="#b31f1a" opacity=".52" d="M0 0h36v18H0z"/>
+      <path stroke="#fff4d9" opacity=".4" stroke-width="2" d="M3 0v36M0 3h36"/>
+    </pattern>
+  </defs>
+  <path fill="url(#gingham)" opacity=".93" d="M4 2L478 0l-7 9 6 9-8 14 10 8-6 15 4 9-7 17 8 12-6 13L1 108l8-14-6-5 5-19-7-6 10-9-8-10 6-11-9-8 10-13Z"/>
+</svg>

@@ -23,6 +23,7 @@ import {
 } from "./carousel-story-templates";
 
 const TEMPLATE_CATEGORIES: CarouselStoryCategory[] = [
+  "Memories",
   "New Year",
   "Travel / Journey",
   "Photography",
@@ -227,11 +228,11 @@ export function TemplatePreview({
   complete?: boolean;
   gallery?: boolean;
 }) {
-  const previewSlides = complete ? template.slides : template.slides.slice(0, 3);
+  const previewSlides = complete ? template.slides : template.slides.slice(0, gallery ? 2 : 3);
   let photoOffset = 0;
 
   return (
-    <div aria-hidden={gallery && complete ? undefined : true} className={gallery ? (complete ? "rw-sequence" : "rw-triptych") : `flex min-h-[112px] items-start gap-2 py-2 ${complete ? "overflow-x-auto" : "justify-center overflow-hidden border-b border-brand-border"}`}>
+    <div aria-hidden={gallery && complete ? undefined : true} className={gallery ? (complete ? "rw-sequence" : "rw-slide-pair") : `flex min-h-[112px] items-start gap-2 py-2 ${complete ? "overflow-x-auto" : "justify-center overflow-hidden border-b border-brand-border"}`}>
       {previewSlides.map((storySlide, index) => {
         const storyLayout = CAROUSEL_STORY_LAYOUTS.find((candidate) => candidate.id === storySlide.layoutId);
         const photoLayout = resolveCreativeLayout(storyLayout?.photoLayoutId);
@@ -247,7 +248,9 @@ export function TemplatePreview({
           ),
           canvasFormatId: gallery ? "portrait" : storyLayout.formatId,
           selectedLayoutId: storyLayout.photoLayoutId,
-          elements: [],
+          elements: (storySlide.accents ?? []).map((item, i) => ({
+            ...item, id: `preview-detail-${i}`, zIndex: i, layerOrder: slidePhotos.length + storyLayout.textPlacements.length + i,
+          })),
           collageStyle: { ...DEFAULT_COLLAGE_STYLE, ...previewStyle, backgroundColor: storyLayout.backgroundColor },
           storyLayoutId: storyLayout.id,
           storySlideType: storySlide.type,
@@ -270,8 +273,8 @@ export function TemplatePreview({
             <CarouselSlideArtwork
               slide={themeCarouselSlide(previewState, getCarouselTheme(template.themeId ?? "redwell")!, true)}
               fitContainer={gallery}
-              maxWidth={gallery ? (complete ? 228 : 165) : complete ? 92 : 60}
-              maxHeight={gallery ? 285 : complete ? 115 : 75}
+              maxWidth={gallery ? (complete ? 228 : 360) : complete ? 92 : 60}
+              maxHeight={gallery ? (complete ? 285 : 450) : complete ? 115 : 75}
               className="rounded-none shadow-none"
             />
             {complete && <span className="mt-1 block text-[10px] text-brand-muted">{index + 1} · {getCarouselSlideRole(storySlide.type)}</span>}

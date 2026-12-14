@@ -67,7 +67,7 @@ test("content library has unique IDs, valid discovery tags, counts, geometry, an
   for (const template of definitions.CAROUSEL_STORY_TEMPLATES) {
     unique(template.slides);
     assert.ok(!template.themeId || CAROUSEL_THEMES.some((theme) => theme.id === template.themeId));
-    assert.ok(["New Year", "Travel / Journey", "Photography", "Creator", "Story / Narrative", "List / Tips", "Minimal"].includes(template.category));
+    assert.ok(["Memories", "New Year", "Travel / Journey", "Photography", "Creator", "Story / Narrative", "List / Tips", "Minimal"].includes(template.category));
     for (const category of template.relatedCategories ?? []) assert.ok(["Travel / Journey", "Photography", "Creator", "Story / Narrative", "List / Tips", "Minimal"].includes(category));
     for (const preset of [...template.slides, template.overflowSlide]) assert.ok(definitions.getCarouselStoryLayout(preset.layoutId));
   }
@@ -111,6 +111,31 @@ test("New Year cards retain edited captions and restore the original background"
   }
 });
 
+test("scrapbook cards use local artwork and keep personal edits when switching layouts", () => {
+  const { instagramCards } = load(path.join(root, "types/instagram.ts"));
+  const { switchAccents, switchCaptions, collageCard } = load(path.join(root, "types/new-year.ts"));
+  const { getCatalogElement } = load(path.join(root, "components/create/elements/catalog.tsx"));
+  assert.equal(instagramCards.length, 8);
+  for (const card of instagramCards) {
+    assert.equal(collageCard(card.id), card);
+    const details = switchAccents([], card, 14);
+    assert.ok(details.length);
+    for (const detail of details) {
+      assert.equal(getCatalogElement(detail.assetId).src, detail.src);
+      assert.ok(fs.existsSync(path.join(root, "public", detail.src)));
+      assert.ok(detail.layerOrder >= 14);
+    }
+    assert.deepEqual(switchAccents(details, undefined, 0), []);
+    details[0].rotation += 15;
+    assert.deepEqual(switchAccents(details, undefined, 0), [details[0]]);
+    assert.deepEqual(switchAccents(details, card, 14), details);
+    const text = switchCaptions([], card, 20);
+    assert.deepEqual(switchCaptions(text, undefined, 0), []);
+    text[0].text = "My own caption";
+    assert.deepEqual(switchCaptions(text, undefined, 0), [text[0]]);
+  }
+});
+
 test("Instagram layouts cover every count and new collages place the first twelve photos in order", () => {
   const collection = COLLAGE_LAYOUTS.filter(layout => layout.categories?.includes("Instagram"));
   for (let count = 1; count <= 13; count++) {
@@ -124,12 +149,14 @@ test("Instagram layouts cover every count and new collages place the first twelv
   }
 });
 
+for (const id of ["keepsake", "twin-prints", "daybook", "souvenir", "weekend-strip", "little-stack", "album-pair"]) newCompositionIds.add(id);
+
 test("new stories keep copy in reserved regions and render in every format without losing overflow photos", () => {
   const { CANVAS_FORMATS } = load(path.join(root, "types/editor.ts"));
   const { CarouselSlideArtwork } = load(path.join(root, "components/create/carousel-slide-artwork.tsx"));
   const { wrapCarouselText } = load(path.join(root, "components/create/carousel-text-layout.ts"));
   const ids = new Set(["one-clear-idea", "field-weekend", "working-notes", "collected-days", "small-shift", "change-study", "three-good-practices", "portrait-essay"]);
-  for (const template of definitions.CAROUSEL_STORY_TEMPLATES.filter((item) => ids.has(item.id) || item.category === "New Year")) {
+  for (const template of definitions.CAROUSEL_STORY_TEMPLATES.filter((item) => ids.has(item.id) || item.category === "New Year" || item.category === "Memories")) {
     let initial = command(start(), "commit", { update: (state) => ({ ...state, photos: Array.from({ length: 40 }, (_, index) => photo(`p-${index}`)) }) });
     const applied = command(initial, "apply-carousel-template", { templateId: template.id });
     assert.equal(applied.carousel.slides.flatMap((slide) => slide.photos).length, 40);
@@ -201,7 +228,24 @@ test("all templates resolve layouts and create coherent, editable slides", () =>
     }
     const current = command(start(), "apply-carousel-template", { templateId: template.id });
     assert.equal(current.carousel.slides.length, template.slides.length);
-    assert.ok(current.carousel.slides.every((slide) => slide.canvasFormatId === "portrait" && slide.storyText.length));
+    assert.ok(current.carousel.slides.every((slide) => slide.canvasFormatId === "portrait" &&
+      (slide.storyText.length || (template.category === "Memories" && resolveCreativeLayout(slide.selectedLayoutId).cells.length))));
+  }
+});
+
+test("Memories keep middle slides photo-only and never stack preset stickers on reapply", () => {
+  const collection = definitions.CAROUSEL_STORY_TEMPLATES.filter(t => t.category === "Memories");
+  assert.equal(collection.length, 6);
+  for (const template of collection) {
+    const apply = state => command(state, "apply-carousel-template", { templateId: template.id });
+    const initial = apply(start());
+    const slides = initial.carousel.slides;
+    assert.equal(slides[0].storyText.length, 1);
+    assert.ok(slides.slice(1, -1).every(slide => slide.storyText.length === 0));
+    assert.ok(slides.flatMap(slide => slide.storyText).every(item => item.text.split(/\s+/).length <= 3));
+    const assets = state => state.carousel.slides.map(slide => slide.elements.map(item => item.assetId));
+    assert.deepEqual(assets(initial), template.slides.map(slide => (slide.accents ?? []).map(item => item.assetId)));
+    assert.deepEqual(assets(apply(initial)), assets(initial));
   }
 });
 

@@ -17,6 +17,10 @@ export interface CatalogElement extends ElementAsset {
 
 // Package icons remain useful for quick symbols; doodle artwork itself is served locally.
 export const ELEMENT_CATALOG: CatalogElement[] = [
+  doodle("washi", "Gingham tape", "custom", "custom/washi.svg", ["tape", "scrapbook", "check"], false),
+  doodle("postmark", "Sunset postmark", "travel", "custom/postmark.svg", ["stamp", "postcard"], false),
+  doodle("bow", "Ribbon bow", "custom", "custom/bow.svg", ["ribbon", "bow", "love"], false),
+  doodle("barcode", "Barcode", "custom", "custom/barcode.svg", ["receipt", "ticket"], false),
   { id: "tabler-heart", name: "Heart icon", category: "hearts", type: "icon", format: "svg", src: "tabler:heart", supportsColor: true, tags: ["love", "romance"], icon: IconHeart },
   { id: "tabler-star", name: "Star icon", category: "stars", type: "icon", format: "svg", src: "tabler:star", supportsColor: true, tags: ["shine", "favorite"], icon: IconStar },
   { id: "tabler-sparkles", name: "Sparkles icon", category: "sparkles", type: "icon", format: "svg", src: "tabler:sparkles", supportsColor: true, tags: ["shine", "magic"], icon: IconSparkles },

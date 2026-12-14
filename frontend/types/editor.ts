@@ -1,4 +1,5 @@
 import { newYearCards } from "./new-year";
+import { instagramCards } from "./instagram";
 
 export type EditorTool =
   | "photos"
@@ -6,6 +7,7 @@ export type EditorTool =
   | "elements"
   | "layers"
   | "style"
+  | "learn"
   | "design";
 
 export type CanvasElementType = "icon" | "shape" | "doodle";
@@ -132,6 +134,7 @@ export interface LayoutCell {
 }
 
 export type CarouselStoryCategory =
+  | "Memories"
   | "New Year"
   | "Travel / Journey"
   | "Photography"
@@ -143,6 +146,13 @@ export type CarouselStoryCategory =
 export const CAROUSEL_TEXT_SAFE_AREA = 0.06;
 
 export type CarouselStoryLayoutId =
+  | "keepsake"
+  | "twin-prints"
+  | "daybook"
+  | "souvenir"
+  | "weekend-strip"
+  | "little-stack"
+  | "album-pair"
   | "year-poster"
   | "season-pair"
   | "big-word"
@@ -275,6 +285,7 @@ export interface CarouselStoryLayoutDefinition {
 }
 
 export interface CarouselStorySlideDefinition {
+  accents?: CanvasElement[];
   id: string;
   type: CarouselStorySlideType;
   layoutId: CarouselStoryLayoutId;
@@ -1288,6 +1299,7 @@ export const COLLAGE_LAYOUTS = [
   { id: "12-ig-year", name: "My year", photoCount: 12, categories: ["Instagram", "Grid"],
     cells: [0, 1, 2, 3].flatMap(row => [0, 1, 2].map(column => ({ x: 0.035 + column * 0.315, y: 0.03 + row * 0.24, width: 0.3, height: 0.22, frameStyle: "polaroid" as const, frameColor: "#f2ece1" }))) },
   ...newYearCards,
+  ...instagramCards,
 ] satisfies LayoutDefinition[];
 
 const maxLayoutPhotos = Math.max(...COLLAGE_LAYOUTS.map(layout => layout.photoCount));
@@ -1314,4 +1326,5 @@ export const EDITOR_TOOLS: { id: EditorTool; label: string; icon: string }[] = [
   { id: "layers", label: "Layers", icon: "▤" },
   { id: "design", label: "Design", icon: "T" },
   { id: "style", label: "Style", icon: "◐" },
+  { id: "learn", label: "Learn", icon: "?" },
 ];

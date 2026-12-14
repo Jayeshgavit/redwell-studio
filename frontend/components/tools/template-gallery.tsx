@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IconArrowUpRight, IconFolder, IconPlayerPlayFilled, IconUpload } from "@tabler/icons-react";
 import { makeReel, reelId } from "./reel-motion";
 import { ReelDemo } from "./reel-player";
@@ -16,6 +16,7 @@ import "./template-gallery.css";
 
 const groups = [
   "All",
+  "Memories",
   "New Year",
   "Travel / Journey",
   "Photography",
@@ -25,6 +26,7 @@ const groups = [
   "Minimal",
 ];
 const featured = [
+  ...CAROUSEL_STORY_TEMPLATES.filter(t => t.category === "Memories").map(t => t.id),
   ...CAROUSEL_STORY_TEMPLATES.filter(t => t.category === "New Year").map(t => t.id),
   "month-in-photos",
   "print-drop",
@@ -45,6 +47,10 @@ function capacity(template: Template) {
     return sum + (resolveCreativeLayout(layout?.photoLayoutId)?.cells.length ?? 0);
   }, 0);
 }
+function templateSize(template: Template) {
+  const slides = template.slides.length + " slides";
+  return template.category === "Memories" ? capacity(template) + " photos · " + slides : slides;
+}
 const rank = (t: Template) => (featured.includes(t.id) ? featured.indexOf(t.id) : 100);
 const templates: Template[] = CAROUSEL_STORY_TEMPLATES.filter((t) => capacity(t) > 0).sort(
   (a, b) => rank(a) - rank(b),
@@ -59,7 +65,6 @@ interface Props {
 }
 export default function TemplateGallery({ samples, photos, busy, error, onDrafts, onChoose }: Props) {
   const [group, filter] = useState("All");
-  const [limit, more] = useState(6);
   const [selection, select] = useState<Template>();
   const [motion, setMotion] = useState(false);
   const demo = useMemo(() => makeReel(samples.slice(0, 5).map(id => "/assets/studio/" + id + ".webp")), [samples]);
@@ -67,12 +72,18 @@ export default function TemplateGallery({ samples, photos, busy, error, onDrafts
   const modal = useRef<HTMLDialogElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const filtered = templates.filter((t) => group === "All" || t.category === group);
-  function choose(t?: Template, video = false) {
+  const choose = useCallback((t?: Template, video = false) => {
     setMotion(video);
     select(t);
     setShowError(false);
     modal.current?.showModal();
-  }
+  }, []);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.hash.slice(1)).get("template");
+    if (!id) return;
+    const picked = templates.find((template) => template.id === id);
+    if (picked || id === reelId) choose(picked, id === reelId);
+  }, [choose]);
   function step(direction: number) {
     const strip = modal.current?.querySelector<HTMLElement>(".rw-sequence");
     if (!strip || strip.children.length < 2) return;
@@ -113,7 +124,7 @@ export default function TemplateGallery({ samples, photos, busy, error, onDrafts
     );
   }
   return (
-    <section className="rw-gallery" aria-label="Carousel templates">
+    <section id="catalog" className="rw-gallery" aria-label="Carousel templates">
       <div className="rw-gallery-bar">
         <h2>
           Templates <small>{filtered.length}</small>
@@ -144,43 +155,37 @@ export default function TemplateGallery({ samples, photos, busy, error, onDrafts
         <IconPlayerPlayFilled size={20} aria-hidden="true" />
       </button>
       <div className="rw-categories">
+        <a className="rw-guide-link" href="#features">Guide &amp; FAQs ↓</a>
         {groups.map((label) => (
           <button
             key={label}
             type="button"
             aria-pressed={group === label}
-            onClick={() => {
-              filter(label);
-              more(6);
-            }}
+            onClick={() => filter(label)}
           >
             {label === "New Year" ? "New Year ’27" : label.split(" / ")[0]}
           </button>
         ))}
       </div>
       <div className="rw-catalog">
-        {filtered.slice(0, limit).map((t) => (
+        {filtered.map((t) => (
           <button
             type="button"
             className="rw-template"
             key={t.id}
             onClick={() => choose(t)}
-            aria-label={"Preview " + t.name + ", " + t.slides.length + " slides"}
+            aria-label={"Preview " + t.name + ", " + templateSize(t)}
           >
             {preview(t)}
             <span className="rw-caption">
               <strong>{t.name}</strong>
-              <span>{t.slides.length} slides</span>
+              <span>{templateSize(t)}</span>
               <IconArrowUpRight size={21} />
             </span>
           </button>
         ))}
       </div>
-      {filtered.length > limit && (
-        <button className="site-button site-button-outline" type="button" onClick={() => more(limit + 6)}>
-          Show more templates
-        </button>
-      )}
+      <a href="#catalog" className="rw-guide-link">↑ Back to templates</a>
       <dialog
         ref={modal}
         className="rw-template-dialog"

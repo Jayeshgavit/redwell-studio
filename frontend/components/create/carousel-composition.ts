@@ -2,6 +2,22 @@ import { COLLAGE_LAYOUTS, type LayoutDefinition } from "@/types/editor";
 
 // Carousel reserves space for copy. Keep these out of Collage's layout catalog.
 export const CAROUSEL_COMPOSITION_LAYOUTS: LayoutDefinition[] = [
+  { id: "album-print", name: "Keepsake", photoCount: 1,
+    cells: [{ x: .12, y: .105, width: .76, height: .66, frameStyle: "card", rotation: -4 }] },
+  { id: "album-twins", name: "Side by side", photoCount: 2,
+    cells: [{ x: .06, y: .205, width: .47, height: .48, rotation: -6, frameStyle: "card" },
+      { x: .47, y: .272, width: .47, height: .48, rotation: 6, frameStyle: "card" }] },
+  { id: "album-day", name: "Daybook", photoCount: 2,
+    cells: [{ x: .06, y: .229, width: .68, height: .7 },
+      { x: .56, y: .474, width: .383, height: .392, rotation: 7, frameStyle: "polaroid" }] },
+  { id: "album-mail", name: "Postcard", photoCount: 1,
+    cells: [{ x: .055, y: .22, width: .89, height: .564, frameStyle: "card", rotation: 2 }] },
+  { id: "album-strip", name: "Film pair", photoCount: 2,
+    cells: [{ x: .1, y: .064, width: .8, height: .347 }, { x: .1, y: .423, width: .8, height: .347 }] },
+  { id: "album-stack", name: "Tiny prints", photoCount: 3,
+    cells: [{ x: .08, y: .235, width: .53, height: .57, rotation: -6, frameStyle: "card" },
+      { x: .552, y: .229, width: .36, height: .332, rotation: 7, frameStyle: "card" },
+      { x: .426, y: .52, width: .435, height: .41, rotation: 3, frameStyle: "polaroid" }] },
   { id: "carousel-year-poster", name: "Year poster", photoCount: 1,
     cells: [{ x: 0.05, y: 0.42, width: 0.9, height: 0.53 }] },
   { id: "carousel-season-pair", name: "Season pair", photoCount: 2,

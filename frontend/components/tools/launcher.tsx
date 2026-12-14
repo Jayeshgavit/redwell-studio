@@ -116,7 +116,7 @@ export function Launcher({ tool }: { tool?: Tool }) {
           return;
         }
         handoff.current = project(key, active.files);
-        router.push(tools[key].path);
+        router.push(tools[key].path + link.search + link.hash);
       }
     }
     document.addEventListener("click", carry, true);

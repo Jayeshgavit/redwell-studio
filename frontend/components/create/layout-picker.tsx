@@ -2,7 +2,7 @@
 
 import { IconBrandInstagram, IconCheck, IconChevronDown } from "@tabler/icons-react";
 import { resolveCreativeLayout } from "./carousel-composition";
-import { cardStyle, newYearCard } from "@/types/new-year";
+import { cardStyle, collageCard } from "@/types/new-year";
 
 import type { CSSProperties } from "react";
 import { useMemo, useState } from "react";
@@ -79,7 +79,7 @@ export function LayoutPicker({
   const [carouselView, setCarouselView] = useState<"story" | "photos">("story");
   const carouselTabs = isCarousel && <fieldset className="mb-4 flex gap-1 border-b border-brand-border pb-2" aria-label="Composition type">{(["story", "photos"] as const).map((view) => <button key={view} type="button" aria-pressed={carouselView === view} onClick={() => setCarouselView(view)} className={`h-9 whitespace-nowrap rounded px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent ${carouselView === view ? "bg-brand-ink text-brand-surface" : "text-brand-muted hover:bg-brand-neutral"}`}>{view === "story" ? "Story compositions" : "Photo layouts"}</button>)}</fieldset>;
   const isPhotoComposition = isCollage || isCarousel;
-  const filters = ["All", ...(isCollage ? ["New Year"] : []), "Instagram", "Featured", "Hero", "Grid", "Editorial", "Creative"];
+  const filters = ["All", ...(isCollage ? ["Scrapbook", "New Year"] : []), "Instagram", "Featured", "Hero", "Grid", "Editorial", "Creative"];
   const carouselLayouts = useMemo(
     () => carouselStoryLayouts.filter((layout) => layout.category === carouselCategory),
     [carouselCategory, carouselStoryLayouts]
@@ -91,12 +91,13 @@ export function LayoutPicker({
     if (!isCollage && !isCarousel) return compatibleLayouts;
 
     const results = compatibleLayouts.filter((layout) =>
-      (isCollage || !newYearCard(layout.id)) &&
+      (isCollage || !collageCard(layout.id)) &&
       (countFilter === "all" || layout.photoCount === Number(countFilter)) && matchesFilter(layout, filter)
     );
     if (isCollage) {
       const distance = (layout: LayoutDefinition) => photoCount > 0 ? Math.abs(layout.photoCount - photoCount) : 0;
       results.sort((a, b) => distance(a) - distance(b) ||
+        Number(matchesFilter(b, "Scrapbook")) - Number(matchesFilter(a, "Scrapbook")) ||
         Number(matchesFilter(b, "Instagram")) - Number(matchesFilter(a, "Instagram")));
     }
     return results;
@@ -190,14 +191,17 @@ export function LayoutPicker({
     >
       {carouselTabs}
       {isCollage && (
-        <button className="year-collection" type="button" aria-pressed={filter === "New Year"}
-          onClick={() => {
-            setFilter(filter === "New Year" ? "All" : "New Year");
-            setCountFilter("all");
-          }}>
-          <span>New Year ’27</span>
-          {filter === "New Year" ? "All layouts" : "View cards →"}
-        </button>
+        <div className="layout-collections">
+          {["Scrapbook", "New Year"].map(name => (
+            <button key={name} type="button" aria-pressed={filter === name}
+              onClick={() => {
+                setFilter(filter === name ? "All" : name);
+                setCountFilter("all");
+              }}>
+              {name === "New Year" ? "New Year ’27" : name}
+            </button>
+          ))}
+        </div>
       )}
       {isPhotoComposition ? (
         <div className="layout-filters">
@@ -224,9 +228,9 @@ export function LayoutPicker({
       >
         {layouts.map((layout) => {
           const isSelected = layout.id === selectedLayoutId;
-          const card = newYearCard(layout.id);
+          const card = collageCard(layout.id);
           const style = carouselStyle && isCollage
-            ? cardStyle(carouselStyle, newYearCard(selectedLayoutId), card) : carouselStyle;
+            ? cardStyle(carouselStyle, collageCard(selectedLayoutId), card) : carouselStyle;
           const tightestCell = Math.min(...layout.cells.map((cell) => Math.min(cell.width * previewFormat.width, cell.height * previewFormat.height)));
           const renderedSpacing = Math.min(carouselStyle?.spacing ?? DEFAULT_COLLAGE_STYLE.spacing, Math.max(0, tightestCell - 2));
           const heroIndex = layout.cells.reduce((largest, cell, index, cells) => {
@@ -247,6 +251,14 @@ export function LayoutPicker({
               <span className={isPhotoComposition ? "layout-sample" : "block"}>
               <span className={`relative block min-w-0 overflow-hidden border border-brand-border ${isPhotoComposition ? "shadow-sm" : "aspect-[4/3] rounded bg-brand-surface"}`} style={isPhotoComposition ? { width: `min(100%, ${132 * previewFormat.ratio}px)`, aspectRatio: previewFormat.ratio, containerType: "inline-size", backgroundColor: style?.backgroundColor ?? "var(--rw-surface)" } : undefined}>
                 {isPhotoComposition && style && <CanvasBackground style={style} width={previewFormat.width} height={previewFormat.height} />}
+                {card?.accents?.map(item => (
+                  <img key={item.id} src={item.src} alt="" loading="lazy" draggable={false}
+                    className="absolute z-20 object-contain" style={{
+                      left: `${item.x * 100}%`, top: `${item.y * 100}%`,
+                      width: `${item.width * 100}%`, height: `${item.height * 100}%`,
+                      transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
+                    }} />
+                ))}
                 {card?.captions.map(item => (
                   <span key={item.id} className="absolute text-center" style={{
                     top: `${item.y * 100}%`, left: `${item.x * 100}%`, width: `${item.width * 100}%`,
@@ -390,6 +402,7 @@ function createCarouselLayoutPreview(
 }
 
 function matchesFilter(layout: LayoutDefinition, filter: string) {
+  if (filter === "Scrapbook") return Boolean(collageCard(layout.id)?.accents);
   if (filter === "All") return true;
   if (filter === "Instagram" || filter === "New Year") return layout.categories?.includes(filter) ?? false;
   if (layout.categories) return layout.categories.some((category) => category === filter);
