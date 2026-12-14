@@ -34,7 +34,7 @@ export function SiteFrame({ children, currentPath = '/', className = '' }: { chi
             <Link className="site-text-link" href="/photo-collage-maker">Make a collage <span aria-hidden="true">↗</span></Link>
           </div>
           <nav className="site-footer-links" aria-label="Footer navigation">
-            {[...navigation, {href:'/about',label:'About'}, { href: '/contact', label: 'Contact' }, { href: '/privacy', label: 'Privacy Policy' }, { href: '/terms', label: 'Terms of Use' }].map(({ href, label }) => <Link key={href} href={href} aria-current={currentPath === href ? 'page' : undefined}>{label}</Link>)}
+            {[...navigation, { href: '/image-to-ascii-art', label: 'ASCII Art' }, {href:'/about',label:'About'}, { href: '/contact', label: 'Contact' }, { href: '/privacy', label: 'Privacy Policy' }, { href: '/terms', label: 'Terms of Use' }].map(({ href, label }) => <Link key={href} href={href} aria-current={currentPath === href ? 'page' : undefined}>{label}</Link>)}
           </nav>
           <p className="site-footer-note">Photo tools in your browser. No account required.</p>
         </div>

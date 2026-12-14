@@ -17,6 +17,7 @@ const formats = [
   ["Carousel", "Tell a story across 2–10 slides. Select the files in ascending order.", "ZIP of slides", tools.carousel.path],
   ["Profile grid", "Split a panorama across three columns. Start with tile 01, the bottom-right corner.", "ZIP of tiles", tools.grid.path],
   ["Zoom Out Reel", "Reveal a new scene with each zoom. Choose smooth motion or a stepped frame rate.", "Silent MP4", tools.carousel.path + "#template=" + reelId],
+  ["Image to ASCII Art", "Turn one photo into moving characters, a still image or plain text.", "MP4, PNG or text", "/image-to-ascii-art"],
 ];
 
 const questions = [
