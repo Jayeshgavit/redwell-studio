@@ -154,6 +154,7 @@ export default function TemplateGallery({ samples, photos, busy, error, onDrafts
         <span><strong>Zoom Out Reel</strong><small>Motion template · 2–10 photos · MP4</small></span>
         <IconPlayerPlayFilled size={20} aria-hidden="true" />
       </button>
+      <a className="rw-guide-link" href="/image-to-ascii-art">Make an ASCII reel from one photo <span aria-hidden="true">↗</span></a>
       <div className="rw-categories">
         <a className="rw-guide-link" href="#features">Guide &amp; FAQs ↓</a>
         {groups.map((label) => (

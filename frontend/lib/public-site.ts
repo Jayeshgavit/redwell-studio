@@ -19,7 +19,7 @@ export function getContactEmail(): string {
   return value;
 }
 
-export const publicRoutes = ['/', '/photo-collage-maker', '/instagram-carousel-maker', '/instagram-grid-maker', '/about', '/help', '/contact', '/privacy', '/terms'] as const;
+export const publicRoutes = ['/', '/photo-collage-maker', '/instagram-carousel-maker', '/instagram-grid-maker', '/image-to-ascii-art', '/about', '/help', '/contact', '/privacy', '/terms'] as const;
 
 export function publicMetadata(title: string, description: string, path: string): Metadata {
   const origin = getSiteOrigin();

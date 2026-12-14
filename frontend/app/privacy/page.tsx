@@ -21,13 +21,14 @@ export default function PrivacyPage() {
     <p>Last updated: <time dateTime="2026-12-13">13 December 2026</time>.</p>
 
     <section id="scope"><h2>Scope and operator.</h2>
-      <p>Redwell Studio is developed and operated by Jayesh Gavit. This policy covers its public website and free browser-based Collage, Carousel and Grid tools. The current application has no signup, login, subscriptions, or payment flow.</p>
+      <p>Redwell Studio is developed and operated by Jayesh Gavit. This policy covers its public website and free browser-based Collage, Carousel, Grid, and ASCII Art tools. The current application has no signup, login, subscriptions, or payment flow.</p>
       <p>This policy distinguishes processing implemented by the application from hosting and email practices that still need owner confirmation.</p>
     </section>
 
     <section id="artwork"><h2>Photos, projects, and downloads.</h2>
       <p>When you select photos from your device, the studio reads the selected image files through browser object URLs. It processes the images, framing, filters, text, elements, layouts, and slide state in your browser to display and export your artwork.</p>
       <p>The current application does not upload your selected photos, text, or projects to a server. It has no cloud project storage, hosted user gallery, or public project-sharing service.</p>
+      <p>The ASCII Art tool reads one photo in your browser and can export a still image, text file, or reel. It does not save the photo or artwork as a draft.</p>
       <p>Live preview sends composition state and photo Blobs to a preview tab on the same site through the browser’s BroadcastChannel feature. Reading these local Blob URLs does not upload them. The preview page itself still makes website requests. A preview URL is not a public sharing link.</p>
       <p>Export uses browser Canvas processing to create PNG or JPG images and, for Carousel and Grid, numbered ZIP downloads. The browser downloads the result to your device. Redwell Studio does not publish it to a social network. If you share or upload a downloaded file elsewhere, that service’s practices apply.</p>
     </section>
