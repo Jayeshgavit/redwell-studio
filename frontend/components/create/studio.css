@@ -216,6 +216,21 @@
   background: var(--hover);
   color: #222;
 }
+.editor-tool-rail button:focus-visible {
+  outline: 2px solid #a02220;
+  outline-offset: -2px;
+}
+.editor-tool-rail button svg {
+  fill: color-mix(in srgb, currentColor 7%, transparent);
+}
+.editor-tool-rail button[aria-expanded="true"] svg {
+  fill: #a022201c;
+}
+@media (min-width: 768px) {
+  .editor-tool-rail #dock-tab-learn { margin-top: 14px; }
+}
+#dock-panel-learn details[open] summary > span { transform: rotate(45deg); }
+#dock-panel-learn summary { scroll-margin-block: 12px; }
 .editor-tool-rail button[aria-expanded="true"] {
   background: #f8eae6;
   color: #a02220;
@@ -257,21 +272,23 @@
   font-size: 18px;
   font-weight: 400;
 }
-.year-collection {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.layout-collections {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+  margin-bottom: 12px;
+}
+.layout-collections button {
   background: #193831;
   color: #f4e5bd;
   border-radius: 9px;
-  padding: 10px 14px;
-  margin-bottom: 12px;
-  font-size: 12px;
-  font-weight: 550;
+  min-height: 46px;
+  font: 17px Georgia, serif;
+  letter-spacing: -.03em;
 }
-.year-collection:hover { background: #254b41; }
-.year-collection span { font: 20px Georgia, serif; letter-spacing: -.03em; }
+.layout-collections button:first-child { background: #f4ddc9; color: #91291d; }
+.layout-collections button:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.layout-collections button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; }
 .layout-filters {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -705,11 +722,12 @@
   }
   .editor-tool-rail button {
     flex: 1;
-    min-width: 0;
+    min-width: 44px;
     min-height: 52px;
     font-size: 10px;
     gap: 4px;
   }
+  .editor-tool-rail button svg { width: 21px; }
   .studio-panel-heading {
     padding: 5px 10px 2px 14px;
   }

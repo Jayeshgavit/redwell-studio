@@ -1,0 +1,163 @@
+.journal {
+  max-width: 1120px;
+  margin: clamp(52px, 7vw, 94px) auto 0;
+  padding: 0 32px;
+  --space: clamp(48px, 6vw, 84px);
+}
+.journal section {
+  border-top: 1px solid var(--site-rule);
+  padding-block: var(--space);
+}
+.journal section:first-child { padding-top: 36px; }
+.journal section h2 {
+  font: 400 clamp(34px, 3.8vw, 48px)/1.06 Display, Georgia, serif;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.heading, .faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.heading { margin-bottom: 28px; flex-wrap: wrap; }
+.heading a, .faq a {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 600;
+  min-height: 44px;
+}
+.heading span, .faq span, .picks a > span { font-size: 21px; color: var(--site-red); }
+.journal a:hover, .faq summary:hover, .faq details[open] summary { color: var(--site-red); }
+.picks {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 24px;
+}
+.picks a { container-type: inline-size; }
+.picks a > span { float: right; line-height: 1; }
+.picks a h3 { font-size: clamp(18px, 1.6vw, 22px); }
+.picks p { margin-top: 5px; font-size: 14px; }
+.picks a > div {
+  position: relative;
+  aspect-ratio: 4/5;
+  border-radius: 8px;
+  margin-bottom: 18px;
+  overflow: hidden;
+  padding: 8% 5%;
+  font-family: Display, Georgia, serif;
+  line-height: 1;
+}
+.picks small {
+  display: block;
+  margin-bottom: 4%;
+  font: 600 3cqw/1.2 system-ui, sans-serif;
+  letter-spacing: .18em;
+}
+.year {
+  background: #101c32;
+  color: #fff6e5;
+  text-align: center;
+  font-size: 29cqw;
+  letter-spacing: -.04em;
+}
+.year div, .board div {
+  position: absolute;
+  inset: 42% 5% 5%;
+  background: center / cover url("/assets/studio/1470770841072-f978cf4d019e.webp");
+}
+.board { background: #e4ebe3; color: #24362d; font-size: 11cqw; }
+.board div {
+  top: 30%;
+  display: grid;
+  grid-template-columns: 57% 1fr;
+  gap: 1cqw;
+  background: none;
+}
+.board div::before, .board div::after, .board i, .reel::before, .reel::after {
+  content: "";
+  background: center / cover url("/assets/studio/1490750967868-88aa4486c946.webp");
+}
+.board div::before { grid-row: span 2; }
+.board i { background-image: url("/assets/studio/1518837695005-2083093ee35b.webp"); }
+.board div::after { background-image: url("/assets/studio/1500530855697-b586d89ba3ee.webp"); }
+.reel { background: center / cover url("/assets/studio/1568282167464-cb0d811b05c2.webp"); }
+.reel::before, .reel::after, .reel i {
+  position: absolute;
+  inset: 17%;
+  box-shadow: 0 2px 16px #14191940;
+}
+.reel::before { background-image: url("/assets/studio/1476514525535-07fb3b4ae5f1.webp"); }
+.reel::after { inset: 32%; }
+.reel i {
+  z-index: 1;
+  inset: 0;
+  margin: auto;
+  width: 16%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: white;
+}
+.reel i::before {
+  content: "";
+  position: absolute;
+  inset: 33% 29% 33% 38%;
+  background: #222;
+  clip-path: polygon(0 0,100% 50%,0 100%);
+}
+.guide, .faq {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 40px;
+}
+.guide a {
+  display: grid;
+  grid-template-columns: 1fr 2.2fr auto;
+  gap: 16px;
+  align-items: center;
+  padding-block: 19px;
+}
+.guide a:first-child { padding-top: 0; }
+.guide a:last-child { padding-bottom: 0; }
+.guide a + a, .faq details + details { border-top: 1px solid var(--site-rule); }
+.guide span { font-size: 13px; font-weight: 600; }
+.journal section p { color: var(--site-muted); line-height: 1.6; }
+.guide p, .faq p { font-size: 15px; }
+.banner:not([hidden]) { min-height: 100px; margin: 0 auto var(--space); max-width: 970px; }
+.faq a { margin-top: 14px; }
+.faq summary {
+  padding: 18px 0;
+  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: -.02em;
+  list-style: none;
+  cursor: pointer;
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font: 400 24px/1 sans-serif; }
+.faq details[open] summary::after { content: "−"; }
+.faq p { max-width: 60ch; padding-bottom: 22px; }
+@media (max-width: 900px) {
+  .guide, .faq { grid-template-columns: 1fr; gap: 20px; }
+  .picks { gap: 14px; }
+}
+@media (max-width: 760px) {
+  .journal { padding: 0 16px; }
+  .heading { gap: 0 16px; margin-bottom: 16px; }
+  .picks {
+    margin-inline: -16px;
+    padding: 6px 16px 16px;
+    overflow-x: auto;
+    grid-template-columns: repeat(3, min(73vw, 290px));
+    scroll-snap-type: x mandatory;
+    scroll-padding: 16px;
+  }
+  .picks a { scroll-snap-align: start; }
+  .guide a { grid-template-columns: 1fr auto; gap: 6px; }
+  .guide p { grid-area: 2/1/3/-1; }
+  .faq summary { font-size: 16px; }
+  .faq a { margin-top: 4px; }
+  .banner:not([hidden]) { min-height: 250px; }
+}

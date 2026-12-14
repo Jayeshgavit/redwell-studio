@@ -1,8 +1,10 @@
-import type { CarouselStoryTextItem, CollageStyle, LayoutCell, LayoutDefinition } from "./editor";
+import type { CanvasElement, CarouselStoryTextItem, CollageStyle, LayoutCell, LayoutDefinition } from "./editor";
+import { instagramCards } from "./instagram";
 
-interface Card extends LayoutDefinition {
+export interface Card extends LayoutDefinition {
   paper: string;
   captions: CarouselStoryTextItem[];
+  accents?: CanvasElement[];
 }
 
 function heading(text: string, y: number, fontSize: number, color: string, label = false): CarouselStoryTextItem {
@@ -60,8 +62,19 @@ export const newYearCards = [
     heading("2026 in twelve frames", 0.828, 90, "#472d21")),
 ];
 
-export function newYearCard(id: string | null) {
-  return newYearCards.find(item => item.id === id);
+const cards = [...newYearCards, ...instagramCards];
+
+export function collageCard(id: string | null) {
+  return cards.find(item => item.id === id);
+}
+
+export function switchAccents(elements: CanvasElement[], next: Card | undefined, layerOrder: number) {
+  const kept = elements.filter(item => !cards.some(card => card.accents?.some(original =>
+    original.id === item.id && (Object.keys(item) as (keyof CanvasElement)[])
+      .every(key => key === "layerOrder" || item[key] === original[key])
+  )));
+  const additions = next?.accents?.filter(item => !kept.some(other => other.id === item.id)) ?? [];
+  return [...kept, ...additions.map(item => ({ ...item, layerOrder: layerOrder + item.zIndex }))];
 }
 
 export function cardStyle(style: CollageStyle, previous: Card | undefined, next: Card | undefined): CollageStyle {
@@ -77,7 +90,7 @@ export function cardStyle(style: CollageStyle, previous: Card | undefined, next:
 
 // Remove only untouched preset layers. Preserve any personal edits on layout changes.
 export function switchCaptions(items: CarouselStoryTextItem[], next: Card | undefined, layerOrder: number) {
-  const kept = items.filter(item => !newYearCards.some(card => card.captions.some(original =>
+  const kept = items.filter(item => !cards.some(card => card.captions.some(original =>
     original.id === item.id && (Object.keys(item) as (keyof CarouselStoryTextItem)[])
       .every(key => key === "layerOrder" || item[key] === original[key])
   )));

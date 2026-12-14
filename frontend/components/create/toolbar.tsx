@@ -1,21 +1,23 @@
 import { EDITOR_TOOLS, type EditorTool } from "@/types/editor";
 import {
-  IconPhoto,
-  IconLayoutCollage,
-  IconCategory,
-  IconStack2,
-  IconTypography,
-  IconPalette,
+  IconLibraryPhoto,
+  IconLayoutDashboard,
+  IconTriangleSquareCircle,
+  IconStack,
+  IconTextSize,
+  IconColorSwatch,
+  IconBook2,
   type TablerIcon,
 } from "@tabler/icons-react";
 
 const TOOL_ICONS: Record<EditorTool, TablerIcon> = {
-  photos: IconPhoto,
-  layouts: IconLayoutCollage,
-  elements: IconCategory,
-  layers: IconStack2,
-  design: IconTypography,
-  style: IconPalette,
+  photos: IconLibraryPhoto,
+  layouts: IconLayoutDashboard,
+  elements: IconTriangleSquareCircle,
+  layers: IconStack,
+  design: IconTextSize,
+  style: IconColorSwatch,
+  learn: IconBook2,
 };
 
 interface ToolbarProps {
@@ -53,7 +55,7 @@ export function Toolbar({ activeTool, onToolSelect }: ToolbarProps) {
               document.getElementById(`dock-tab-${EDITOR_TOOLS[next].id}`)?.focus();
             }}
           >
-            <Icon size={21} stroke={1.65} aria-hidden="true" />
+            <Icon size={23} stroke={1.75} aria-hidden="true" />
             <span>{label}</span>
           </button>
         );

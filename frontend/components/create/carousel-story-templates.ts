@@ -1,3 +1,4 @@
+import { accent } from "@/types/instagram";
 import {
   type CarouselStoryLayoutDefinition,
   type CarouselStoryLayoutCategory,
@@ -25,7 +26,24 @@ function region(role: CarouselStoryTextPlacement["role"], x: number, y: number, 
     textAlign: "left", lineHeight: heading ? 1.12 : 1.4, letterSpacing: role === "eyebrow" ? 1.5 : 0, ...overrides });
 }
 
+function albumLayout(id: CarouselStoryLayoutId, name: string, photoLayoutId: string, top?: number, dark = false): CarouselStoryLayoutDefinition {
+  return {
+    id, name, photoLayoutId, category: "Scrapbook", formatId: travelFormat,
+    themeTone: dark ? "ink" : "paper", backgroundColor: dark ? "#24211e" : "#fff4ec", elementZones: [],
+    textPlacements: top === undefined ? [] : [
+      region("title", .06, top, .88, .12, 94, { textAlign: "center", letterSpacing: -2, color: dark ? "#fffaf1" : "#24211e" }),
+    ],
+  };
+}
+
 export const CAROUSEL_STORY_LAYOUTS = [
+  albumLayout("keepsake", "Keepsake", "album-print", .82),
+  albumLayout("twin-prints", "Side by side", "album-twins", .802),
+  albumLayout("daybook", "Daybook", "album-day", .068),
+  albumLayout("souvenir", "Postcard", "album-mail", .063),
+  albumLayout("weekend-strip", "Film pair", "album-strip", .818, true),
+  albumLayout("little-stack", "Tiny prints", "album-stack", .06),
+  albumLayout("album-pair", "Stacked pair", "2-horizontal"),
   { id: "margin-cover", name: "Margin cover", category: "Featured", photoLayoutId: "carousel-margin-cover",
     formatId: travelFormat, backgroundColor: "#f3eee5", themeTone: "paper", elementZones: [],
     textPlacements: [region("eyebrow", .08, .06, .84, .04, 18), region("title", .08, .14, .84, .18, 64), region("subtitle", .08, .34, .84, .06, 24)] },
@@ -454,7 +472,49 @@ function template(
   };
 }
 
+function memory(id: string, name: string, themeId: string, description: string, slides: CarouselStorySlideDefinition[]): CarouselStoryTemplateDefinition {
+  return {
+    ...template(id, "Memories", name, description, slides, ["Photography", "Minimal"]),
+    themeId, overflowSlide: slide("more", "detail", "album-pair"),
+  };
+}
+
 export const CAROUSEL_STORY_TEMPLATES = [
+  memory("just-us", "Just Us", "cherry", "Two favourite portraits, a candid moment and a keepsake.", [
+    slide("cover", "cover", "twin-prints", { title: "just us", accents: [accent("bow", .51, .242, .28, -7)] }),
+    slide("candid", "detail", "full-bleed"),
+    slide("pair", "highlight", "album-pair"),
+    slide("end", "ending", "keepsake", { title: "always", accents: [accent("bow", .79, .13, .183, 15)] }),
+  ]),
+  memory("life-lately", "Life Lately", "field", "Everyday snapshots tucked into a little paper album.", [
+    slide("cover", "cover", "daybook", { title: "life lately", accents: [accent("washi", .759, .48, .203, 12)] }),
+    slide("pair", "detail", "album-pair"),
+    slide("pause", "highlight", "full-bleed"),
+    slide("end", "ending", "twin-prints", { title: "little joys", accents: [accent("washi", .254, .203, .215, -12)] }),
+  ]),
+  memory("wish-you-here", "Wish You Were Here", "blueprint", "A postcard home with space for a view and the people in it.", [
+    slide("cover", "cover", "souvenir", { title: "postcards", accents: [accent("postmark", .764, .772, .35, -15)] }),
+    slide("arrival", "detail", "full-bleed"),
+    slide("details", "highlight", "album-pair"),
+    slide("end", "ending", "souvenir", { title: "with love", accents: [accent("postmark", .27, .792, .34, 9)] }),
+  ]),
+  memory("besties", "Besties", "clay", "A pocketful of group shots and outtakes.", [
+    slide("cover", "cover", "little-stack", { title: "my people", accents: [accent("washi", .67, .533, .19, -6)] }),
+    slide("outtakes", "detail", "twin-prints", { accents: [accent("bow", .508, .716, .25, -10)] }),
+    slide("group", "highlight", "full-bleed"),
+    slide("end", "ending", "album-pair"),
+  ]),
+  memory("after-dark", "After Dark", "midnight", "A night out in pairs of film stills.", [
+    slide("cover", "cover", "weekend-strip", { title: "after dark" }),
+    slide("lights", "detail", "full-bleed"),
+    slide("faces", "highlight", "album-pair"),
+    slide("end", "ending", "weekend-strip", { title: "one more" }),
+  ]),
+  memory("slow-sunday", "Slow Sunday", "sage", "From the first cup to the last light, in four frames.", [
+    slide("cover", "cover", "keepsake", { title: "sunday", accents: [accent("washi", .45, .105, .27, -7)] }),
+    slide("detail", "detail", "full-bleed"),
+    slide("end", "ending", "album-pair"),
+  ]),
   { ...template("one-clear-idea", "List / Tips", "One Clear Idea", "Hook → problem → principle → actions → example → takeaway → invitation.", [
     slide("hook", "cover", "statement", { eyebrow: "A BETTER WAY", title: "Make room for one idea", body: "A small change with a useful result." }),
     slide("problem", "introduction", "feature-column", { eyebrow: "THE PROBLEM", title: "Too much at once", body: "Show the situation. Explain what makes it difficult." }),

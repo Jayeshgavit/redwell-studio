@@ -29,6 +29,7 @@ import { CarouselStoryCopy } from "./carousel-story-copy";
 import { CAROUSEL_STORY_LAYOUTS } from "./carousel-story-templates";
 import { PhotoProvider, usePhotos, type HistoryBehavior } from "./photo-context";
 import { CANVAS_FORMATS, COLLAGE_LAYOUTS, DEFAULT_COLLAGE_STYLE, EDITOR_TOOLS, getDefaultLayout, type CarouselSlide, type CollageStyle, type DocumentMode, type EditorTool } from "@/types/editor";
+import { LearnPanel } from "./learn-panel";
 import type { CanvasElement, CarouselStoryTextItem } from "@/types/editor";
 import { getArtworkImageSources, getArtworkLayerStack, type ArtworkLayerEntry } from "./artwork-composition";
 import { getCatalogElement } from "./elements/catalog";
@@ -668,6 +669,7 @@ function EditorContent({ saveNotice }: { saveNotice?: React.ReactNode }) {
       ),
     },
     { id: "style", content: <>{!isCollage && carousel && <CarouselDesignPanel carousel={carousel} onTheme={applyCarouselTheme} />}<CollageStyleToolbar /></> },
+    { id: "learn", content: <LearnPanel isCollage={isCollage} /> },
   ];
   const handleExport = () => setIsExportOpen(true);
   const handleOpenLivePreview = () => {

@@ -42,7 +42,7 @@ import {
   getCarouselStoryTemplate,
 } from "./carousel-story-templates";
 import { resolveCreativeLayout } from "./carousel-composition";
-import { cardStyle, newYearCard, switchCaptions } from "@/types/new-year";
+import { cardStyle, collageCard, switchAccents, switchCaptions } from "@/types/new-year";
 import { CAROUSEL_SLIDE_PRESETS, CAROUSEL_DEFAULT_TEXT } from "./carousel-slide-presets";
 import { getCarouselTheme, themeCarouselSlide, themeCarouselText } from "./carousel-themes";
 
@@ -333,13 +333,15 @@ export function PhotoProvider({ children, presentation, session }: PhotoProvider
         });
 
         const updated = { ...currentState, selectedLayoutId: layoutId, slotAssignments };
-        const previous = newYearCard(currentState.selectedLayoutId);
-        const next = newYearCard(layoutId);
+        const previous = collageCard(currentState.selectedLayoutId);
+        const next = collageCard(layoutId);
         if (history.documentMode !== "collage" || (!previous && !next)) return updated;
+        const firstLayer = getNextLayerOrder(updated);
         return {
           ...updated,
           collageStyle: cardStyle(currentState.collageStyle, previous, next),
-          storyText: switchCaptions(currentState.storyText, next, getNextLayerOrder(updated)),
+          elements: switchAccents(currentState.elements, next, firstLayer),
+          storyText: switchCaptions(currentState.storyText, next, firstLayer + (next?.accents?.length ?? 0)),
         };
       });
     },
@@ -1229,7 +1231,15 @@ function applyCarouselTemplateHistory(history: HistoryState, templateId: string)
     return true;
   });
   const elementIds = new Set<string>();
+  const previousAccents = current.carousel!.templateId
+    ? getCarouselStoryTemplate(current.carousel!.templateId)?.slides.flatMap(slide => slide.accents ?? [])
+    : undefined;
   const elements = sourceSlides.flatMap((slide) => slide.elements).filter((element) => {
+    // Discard only untouched template decorations. Personal edits stay in the document.
+    if (element.id.startsWith("memory-") && previousAccents?.some(original =>
+      (Object.keys(element) as (keyof CanvasElement)[]).every(key =>
+        key === "id" || key === "layerOrder" || key === "zIndex" || element[key] === original[key])
+    )) return false;
     if (elementIds.has(element.id)) return false;
     elementIds.add(element.id);
     return true;
@@ -1265,7 +1275,10 @@ function applyCarouselTemplateHistory(history: HistoryState, templateId: string)
       definition,
       order,
       slidePhotos,
-      elementAssignments[order],
+      [
+        ...(definition.accents ?? []).map(item => ({ ...item, id: "memory-" + crypto.randomUUID() })),
+        ...elementAssignments[order],
+      ],
       originalStyle
     );
   });

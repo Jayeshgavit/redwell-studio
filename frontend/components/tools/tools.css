@@ -223,6 +223,92 @@
   line-height: 1.75;
   max-width: 760px;
 }
+.rw-guide h2 {
+  font-size: clamp(32px, 4vw, 46px);
+  margin: 16px 0 32px;
+  text-wrap: balance;
+}
+.rw-guide ol {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 30px;
+}
+.rw-guide li h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 19px;
+}
+.rw-guide li h3 span {
+  color: var(--site-red);
+  font: 600 13px system-ui, sans-serif;
+}
+.rw-guide p { font-size: 15px; }
+.rw-guide figure {
+  display: flex;
+  gap: clamp(20px, 5vw, 60px);
+  align-items: center;
+  margin-top: 36px;
+  padding: 28px;
+  background: var(--site-neutral);
+  border-radius: 12px;
+}
+.rw-guide figure div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  width: 170px;
+  flex: none;
+}
+.rw-guide figure span {
+  background: var(--site-paper);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.rw-guide figure span:last-child { background: var(--site-red); color: white; }
+.rw-guide figure .rw-collage-example {
+  width: min(100%, 280px);
+  aspect-ratio: 5 / 4;
+  grid-template-columns: 3fr 2fr;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.rw-collage-example img { width: 100%; height: 100%; min-width: 0; object-fit: cover; }
+.rw-collage-example img:first-child { grid-row: span 2; }
+.rw-guide figcaption p { max-width: 48ch; margin-top: 8px; }
+.rw-guide aside:not([hidden]) { min-height: 100px; margin-top: 48px; }
+.rw-guide-faq {
+  margin-top: 56px;
+  padding-top: 42px;
+  border-top: 1px solid var(--site-rule);
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 32px;
+}
+.rw-guide-faq h2 { margin: 0; }
+.rw-guide details + details { border-top: 1px solid var(--site-rule); }
+.rw-guide summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 600;
+}
+.rw-guide summary::-webkit-details-marker { display: none; }
+.rw-guide summary::after { content: "+"; font: 24px/1 sans-serif; }
+.rw-guide details[open] summary::after { content: "−"; }
+.rw-guide summary:hover, .rw-guide details[open] summary { color: var(--site-red); }
+.rw-guide details p { padding-bottom: 20px; max-width: 60ch; }
+@media (max-width: 760px) {
+  .rw-guide ol, .rw-guide-faq { grid-template-columns: 1fr; gap: 20px; }
+  .rw-guide figure { flex-direction: column; padding: 20px; }
+}
 .rw-strip {
   display: flex;
   flex-wrap: wrap;

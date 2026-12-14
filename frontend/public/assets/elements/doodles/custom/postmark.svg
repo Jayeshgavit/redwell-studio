@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="244" viewBox="0 0 420 244">
+  <g fill="none" stroke="#193f70" stroke-width="6" opacity=".91">
+    <circle cx="123" cy="122" r="115" stroke-dasharray="93 3 49 2 27 1"/>
+    <circle cx="123" cy="122" r="101" stroke-width="3"/>
+    <circle cx="123" cy="122" r="84" stroke-dasharray="3 10" stroke-width="10"/>
+    <path d="M58 147h130M65 160h116M82 173h82M74 102h20m58 0h18m-90-7 7-3m72 3-7-3M123 65v12m-25-5 5 10m45-10-5 10M68 132h110"/>
+    <path d="M92 132a31 31 0 0 1 62 0" fill="#193f70"/>
+    <path id="wave" d="M208 83c69-44 111 37 207-5"/>
+    <use href="#wave" y="23"/><use href="#wave" y="46"/><use href="#wave" y="69"/>
+  </g>
+</svg>
