@@ -1,5 +1,6 @@
 "use client";
 
+import { pack, unpack, type Session } from "../tools/projects";
 import {
   createContext,
   useCallback,
@@ -11,7 +12,7 @@ import {
 } from "react";
 import {
   CANVAS_FORMATS,
-  COLLAGE_LAYOUTS,
+  getDefaultLayout,
   DEFAULT_STORY_TEXT_BY_ROLE,
   DEFAULT_COLLAGE_STYLE,
   type CarouselSlide,
@@ -41,6 +42,7 @@ import {
   getCarouselStoryTemplate,
 } from "./carousel-story-templates";
 import { resolveCreativeLayout } from "./carousel-composition";
+import { cardStyle, newYearCard, switchCaptions } from "@/types/new-year";
 import { CAROUSEL_SLIDE_PRESETS, CAROUSEL_DEFAULT_TEXT } from "./carousel-slide-presets";
 import { getCarouselTheme, themeCarouselSlide, themeCarouselText } from "./carousel-themes";
 
@@ -59,7 +61,9 @@ interface PhotoEditorState {
   themeDefaults?: Partial<CollageStyle>;
 }
 
+
 interface PhotoProviderProps {
+  session?: Session;
   children: ReactNode;
   presentation?: {
     documentMode: DocumentMode;
@@ -249,15 +253,58 @@ const initialHistoryState: HistoryState = {
 
 const PhotoContext = createContext<PhotoContextType | undefined>(undefined);
 
-export function PhotoProvider({ children, presentation }: PhotoProviderProps) {
+function restoreSession(session: Session): HistoryState {
+  const urls = [...session.sources.keys()];
+  const template = session.project.templateId ? getCarouselStoryTemplate(session.project.templateId) : undefined;
+  let collage = initialEditorState;
+  let carousel: CarouselState | null = null;
+  let documentMode: DocumentMode = session.project.tool === "carousel" ? "carousel" : "collage";
+  if (session.project.data) {
+    ({ collage, carousel, documentMode } = unpack(session.project.data, urls));
+  } else {
+    const photos: Photo[] = urls.map(src => ({
+      id: crypto.randomUUID(), src, displayMode: "fill", positionX: .5, positionY: .5,
+      zoom: 1, rotation: 0, flipX: false, flipY: false,
+    }));
+    const frame = (items: Photo[]): PhotoEditorState => {
+      const layout = getDefaultLayout(items.length)!;
+      return { ...initialEditorState, photos: items, selectedLayoutId: layout.id,
+        slotAssignments: Object.fromEntries(items.slice(0, layout.cells.length).map((p,i)=>[i,p.id])) };
+    };
+    if (documentMode === "carousel") {
+      const slides = Array.from({length: template ? photos.length : Math.max(2,photos.length)}, (_,i)=>
+        cloneEditorStateToSlide({...frame([photos[i] ?? photos[0]]),canvasFormatId:"portrait"},i));
+      carousel = {id:crypto.randomUUID(), slides, activeSlideId:slides[0].id, canvasFormatId:"portrait", themeId:null};
+    } else collage = frame(photos);
+  }
+  const collageTimeline = createTimeline(collage);
+  const slideTimelines = Object.fromEntries((carousel?.slides ?? []).map(slide=>[slide.id,createTimeline(editorStateFromSlide(slide))]));
+  const timeline = documentMode === "carousel" && carousel ? slideTimelines[carousel.activeSlideId] : collageTimeline;
+  const restored = {...initialHistoryState,...timeline,documentMode,collageTimeline,carousel,slideTimelines};
+  if (!session.project.data && template && documentMode === "carousel") {
+    const applied = applyCarouselTemplateHistory(restored, template.id);
+    // The selected template is the starting point, not an undoable edit.
+    return { ...applied, carouselDocumentPast: [] };
+  }
+  return restored;
+}
+
+export function PhotoProvider({ children, presentation, session }: PhotoProviderProps) {
   const [history, dispatch] = useReducer(
     historyReducer,
     presentation,
     (initialPresentation) =>
-      initialPresentation ? createPresentationHistory(initialPresentation) : initialHistoryState
+      initialPresentation ? createPresentationHistory(initialPresentation) : session ? restoreSession(session) : initialHistoryState
   );
   const objectUrlsRef = useRef(new Set<string>());
   const { present } = history;
+
+  useEffect(() => {
+    if (!session || history.transactionStart) return;
+    const current = persistActiveDocument(history);
+    const {documentMode, carousel, collageTimeline} = current;
+    session.report(pack(session.project, {documentMode, carousel, collage:collageTimeline.present}, session.sources));
+  }, [history,session]);
 
   useEffect(() => {
     if (presentation) dispatch({ type: "replace-presentation", presentation });
@@ -265,7 +312,7 @@ export function PhotoProvider({ children, presentation }: PhotoProviderProps) {
 
   useEffect(() => {
     const objectUrls = objectUrlsRef.current;
-    return () => objectUrls.forEach((url) => URL.revokeObjectURL(url));
+    return () => { for (const url of objectUrls) URL.revokeObjectURL(url); };
   }, []);
 
   const commit = useCallback((update: (state: PhotoEditorState) => PhotoEditorState) => {
@@ -285,10 +332,18 @@ export function PhotoProvider({ children, presentation }: PhotoProviderProps) {
           slotAssignments[slotIndex] = photo.id;
         });
 
-        return { ...currentState, selectedLayoutId: layoutId, slotAssignments };
+        const updated = { ...currentState, selectedLayoutId: layoutId, slotAssignments };
+        const previous = newYearCard(currentState.selectedLayoutId);
+        const next = newYearCard(layoutId);
+        if (history.documentMode !== "collage" || (!previous && !next)) return updated;
+        return {
+          ...updated,
+          collageStyle: cardStyle(currentState.collageStyle, previous, next),
+          storyText: switchCaptions(currentState.storyText, next, getNextLayerOrder(updated)),
+        };
       });
     },
-    [commit]
+    [commit, history.documentMode]
   );
 
   const selectCanvasFormat = useCallback(
@@ -313,12 +368,17 @@ export function PhotoProvider({ children, presentation }: PhotoProviderProps) {
       const filesToLoad = targetSlotIndex === undefined ? files : files.slice(0, 1);
 
       for (const file of filesToLoad) {
-        if (!file.type.startsWith("image/")) continue;
+        if (!file.type.startsWith("image/") || file.size > 30000000) {
+          window.alert(file.name + ": Choose an image up to 30 MB.");
+          continue;
+        }
 
         const src = URL.createObjectURL(file);
         objectUrlsRef.current.add(src);
+        session?.sources.set(src, file);
         try {
-          await loadImage(src);
+          const {width,height} = await loadImage(src);
+          if (width * height > 40000000) throw Error();
           newPhotos.push({
             id: crypto.randomUUID(),
             src,
@@ -332,7 +392,9 @@ export function PhotoProvider({ children, presentation }: PhotoProviderProps) {
           });
         } catch {
           objectUrlsRef.current.delete(src);
+          session?.sources.delete(src);
           URL.revokeObjectURL(src);
+          window.alert(file.name + ": Cannot read this photo. Try JPG or PNG up to 40 megapixels.");
         }
       }
 
@@ -387,19 +449,23 @@ export function PhotoProvider({ children, presentation }: PhotoProviderProps) {
         };
       } });
     },
-    [history.documentMode, history.carousel?.activeSlideId]
+    [history.documentMode, history.carousel?.activeSlideId, session]
   );
 
   const replacePhoto = useCallback(
     async (id: string, file: File) => {
-      if (!file.type.startsWith("image/")) return;
+      if (!file.type.startsWith("image/") || file.size > 30000000) return window.alert("Choose an image up to 30 MB.");
       const src = URL.createObjectURL(file);
       objectUrlsRef.current.add(src);
+      session?.sources.set(src, file);
       try {
-        await loadImage(src);
+        const { width, height } = await loadImage(src);
+        if (width * height > 40000000) throw Error();
       } catch {
         objectUrlsRef.current.delete(src);
+        session?.sources.delete(src);
         URL.revokeObjectURL(src);
+        window.alert("Could not decode this photo. Your original is unchanged.");
         return;
       }
 
@@ -423,7 +489,7 @@ export function PhotoProvider({ children, presentation }: PhotoProviderProps) {
         return changed ? { ...state, photos } : state;
       } });
     },
-    [history.documentMode, history.carousel?.activeSlideId]
+    [history.documentMode, history.carousel?.activeSlideId, session]
   );
 
   const removePhoto = useCallback(
@@ -510,12 +576,13 @@ export function PhotoProvider({ children, presentation }: PhotoProviderProps) {
   );
 
   const uploadBackgroundImage = useCallback(async (file: File) => {
-    if (!file.type.startsWith("image/")) throw new Error("Choose an image file.");
+    if (!file.type.startsWith("image/") || file.size > 30000000) throw new Error("Choose an image up to 30 MB.");
     const src = URL.createObjectURL(file);
     objectUrlsRef.current.add(src);
+    session?.sources.set(src, file);
     try {
       const { width, height } = await loadImage(src);
-      if (width <= 0 || height <= 0) throw new Error("This image has no usable dimensions.");
+      if (width <= 0 || height <= 0 || width * height > 40000000) throw new Error("This image has no usable dimensions.");
       dispatch({ type: "commit-to-document", mode: history.documentMode, slideId: history.carousel?.activeSlideId,
         update: (state) => ({ ...state, collageStyle: { ...state.collageStyle,
           backgroundType: "image", backgroundImage: { src, name: file.name, width, height,
@@ -524,10 +591,11 @@ export function PhotoProvider({ children, presentation }: PhotoProviderProps) {
       });
     } catch {
       objectUrlsRef.current.delete(src);
+      session?.sources.delete(src);
       URL.revokeObjectURL(src);
-      throw new Error("This image could not be loaded. Choose another image.");
+      throw new Error("Choose a readable image up to 40 megapixels.");
     }
-  }, [history.documentMode, history.carousel?.activeSlideId]);
+  }, [history.documentMode, history.carousel?.activeSlideId, session]);
 
   const updateStoryText = useCallback(
     (
@@ -701,9 +769,20 @@ export function PhotoProvider({ children, presentation }: PhotoProviderProps) {
     (slideId: string) => dispatch({ type: "select-carousel-slide", slideId }),
     []
   );
-  const addCarouselSlide = useCallback((presetId?: string) => dispatch({ type: "add-carousel-slide", presetId }), []);
-  const duplicateCarouselSlide = useCallback(() => dispatch({ type: "duplicate-carousel-slide" }), []);
-  const deleteCarouselSlide = useCallback(() => dispatch({ type: "delete-carousel-slide" }), []);
+  const slideCount = history.carousel?.slides.length ?? 0;
+  const canGrow = useCallback((amount=1) => {
+    if (!session || slideCount + amount <= 10) return true;
+    window.alert("A carousel can have up to 10 slides. Remove a slide before adding more.");
+    return false;
+  }, [session,slideCount]);
+  const addCarouselSlide = useCallback((presetId?: string) => {
+    if (canGrow()) dispatch({ type: "add-carousel-slide", presetId });
+  }, [canGrow]);
+  const duplicateCarouselSlide = useCallback(() => {if (canGrow()) dispatch({ type: "duplicate-carousel-slide" });}, [canGrow]);
+  const deleteCarouselSlide = useCallback(() => {
+    if (session && slideCount <= 2) return window.alert("Keep at least two slides for a carousel.");
+    dispatch({ type: "delete-carousel-slide" });
+  }, [session,slideCount]);
   const applyCarouselTemplate = useCallback(
     (templateId: string) => dispatch({ type: "apply-carousel-template", templateId }),
     []
@@ -711,7 +790,10 @@ export function PhotoProvider({ children, presentation }: PhotoProviderProps) {
   const applyCarouselTheme = useCallback(
     (themeId: string) => dispatch({ type: "apply-carousel-theme", themeId }), []
   );
-  const distributeCarouselPhotos = useCallback(() => dispatch({ type: "distribute-carousel-photos" }), []);
+  const distributeCarouselPhotos = useCallback(() => {
+    const assigned = new Set(Object.values(present.slotAssignments));
+    if (canGrow(present.photos.filter(photo=>!assigned.has(photo.id)).length)) dispatch({ type: "distribute-carousel-photos" });
+  }, [canGrow,present]);
   const applyCarouselStoryLayout = useCallback(
     (layoutId: CarouselStoryLayoutId) => {
       const storyLayout = CAROUSEL_STORY_LAYOUTS.find((candidate) => candidate.id === layoutId);
@@ -1160,7 +1242,7 @@ function applyCarouselTemplateHistory(history: HistoryState, templateId: string)
   const initialCapacity = definitions.reduce((count, definition) => count + layoutCellCount(definition.layoutId), 0);
   let additionalCapacity = initialCapacity;
   let overflowIndex = 0;
-  while (additionalCapacity < photos.length && layoutCellCount(template.overflowSlide.layoutId) > 0) {
+  while (definitions.length < 10 && additionalCapacity < photos.length && layoutCellCount(template.overflowSlide.layoutId) > 0) {
     const endingIndex = definitions.findIndex((definition) => definition.type === "ending" || definition.type === "cta");
     const insertionIndex = endingIndex < 0 ? definitions.length : endingIndex;
     definitions.splice(insertionIndex, 0, { ...template.overflowSlide, id: `overflow-${overflowIndex++}` });
@@ -1615,11 +1697,6 @@ function hasChanged(previous: PhotoEditorState | null, current: PhotoEditorState
       previousElement[key as keyof CanvasElement] !== currentElement[key as keyof CanvasElement]
     );
   });
-}
-
-function getDefaultLayout(photoCount: number) {
-  const layoutCount = Math.max(1, Math.min(photoCount, 8));
-  return COLLAGE_LAYOUTS.find((layout) => layout.photoCount === layoutCount);
 }
 
 function getStateLayerStack(state: PhotoEditorState) {

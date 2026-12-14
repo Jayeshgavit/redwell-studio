@@ -50,7 +50,7 @@ export function CollagePhotoLibrary({
   return (
     <section aria-label="Uploaded photos" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold text-brand-ink">Your photos</h3>
+        <h3 className="text-xs font-medium text-brand-muted">{assignedCount} of {slotCount} slots filled</h3>
         <button
           ref={browseButtonRef}
           type="button"
@@ -59,10 +59,9 @@ export function CollagePhotoLibrary({
           aria-controls="collage-photo-tray"
           className="rounded-sm py-1 text-[11px] font-semibold text-brand-ink underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
         >
-          {isExpanded ? "Hide photos" : `Browse photos (${photos.length})`}
+          {isExpanded ? "Hide library" : `Show library (${photos.length})`}
         </button>
       </div>
-      <p className="text-[11px] tabular-nums text-brand-muted">{assignedCount} of {slotCount} slots filled</p>
       <div id="collage-photo-tray" hidden={!isExpanded} className={isExpanded ? "grid max-h-48 grid-cols-3 gap-2 overflow-y-auto overscroll-contain p-0.5" : "hidden"}>
         {photos.map((photo, index) => {
           const slot = slots.get(photo.id);
@@ -100,11 +99,11 @@ export function CollagePhotoLibrary({
         </div>
       )}
       {unplacedCount > 0 && <div className="border-l-2 border-brand-accent pl-3 text-xs leading-relaxed text-brand-muted">
-        <p>{unplacedCount} uploaded {unplacedCount === 1 ? "photo is" : "photos are"} outside this layout and will not appear in preview or export. Switching layouts fills slots in upload order.</p>
+        <p>{unplacedCount} {unplacedCount === 1 ? "photo is" : "photos are"} outside this layout and won’t be exported.</p>
         <button type="button" onClick={onBrowseLayouts} className="mt-2 rounded-sm py-1 font-semibold text-brand-ink underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent">Review layouts →</button>
       </div>}
       {emptyCount > 0 && <p className="text-xs leading-relaxed text-brand-muted">{emptyCount} empty {emptyCount === 1 ? "slot" : "slots"}. Add more photos or use the + button in a slot.</p>}
-      {selectedPhotoId === null && <p className="text-[11px] leading-relaxed text-brand-muted">Select a photo to adjust it. Drag inside a filled photo to change its crop; use its dotted handle to move or swap slots.</p>}
+      {selectedPhotoId === null && <p className="text-[11px] leading-relaxed text-brand-muted">Drag a photo to crop it. Drag its handle to swap slots.</p>}
     </section>
   );
 }

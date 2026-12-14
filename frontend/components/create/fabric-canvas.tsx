@@ -155,10 +155,6 @@ export function FabricCanvasComponent({
     selection?.removeAllRanges();
     selection?.addRange(range);
   }, [editingStoryTextId]);
-  const assignedPhotoCount = new Set(
-    Object.values(slotAssignments).filter((photoId) => photosById.has(photoId))
-  ).size;
-  const hiddenPhotoCount = photos.length - assignedPhotoCount;
   const layerStack = getArtworkLayerStack({
     layout,
     photos,
@@ -494,7 +490,7 @@ export function FabricCanvasComponent({
                       }}
                       aria-label={`Drag photo ${index + 1} to another slot`}
                       title="Drag to move or swap this photo"
-                      className="absolute left-2 top-2 flex h-8 w-8 touch-none cursor-grab items-center justify-center rounded-full bg-black/55 text-sm text-white shadow transition-opacity hover:bg-black/75 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-white md:opacity-0 md:group-hover:opacity-100"
+                      className="studio-move absolute left-2 top-2 flex h-8 w-8 touch-none cursor-grab items-center justify-center rounded-full bg-black/55 text-sm text-white shadow transition-opacity hover:bg-black/75 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-white md:opacity-0 md:group-hover:opacity-100"
                     >
                       ⠿
                     </button>}
@@ -508,7 +504,7 @@ export function FabricCanvasComponent({
                       }}
                       onPointerDown={(event) => event.stopPropagation()}
                       aria-label={`Remove photo ${index + 1}`}
-                      className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-sm font-semibold text-white shadow transition-colors hover:bg-black/85 focus:outline-none focus:ring-2 focus:ring-white"
+                      className="studio-remove absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-sm font-semibold text-white shadow transition-colors hover:bg-black/85 focus:outline-none focus:ring-2 focus:ring-white"
                     >
                       ×
                     </button>}
@@ -864,12 +860,7 @@ export function FabricCanvasComponent({
           )}
         </div>
 
-        {!readOnly && hiddenPhotoCount > 0 && (
-          <p className="mt-2 text-center text-xs text-gray-600">
-            {hiddenPhotoCount} {hiddenPhotoCount === 1 ? "photo is" : "photos are"} kept in your
-            project. Choose a layout with more cells to show them.
-          </p>
-        )}
+
       </div>
     </div>
   );

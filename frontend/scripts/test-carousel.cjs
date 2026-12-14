@@ -17,8 +17,9 @@ function load(filename) {
   const module = { exports: {} };
   modules.set(filename, module);
   let source = fs.readFileSync(filename, "utf8");
-  if (filename.endsWith("photo-context.tsx")) source += "\nexport { historyReducer, initialHistoryState };";
+  if (filename.endsWith("photo-context.tsx")) source += "\nexport { historyReducer, initialHistoryState, restoreSession };";
   if (filename.endsWith("export-service.ts")) source += "\nexport { drawStoryText };";
+  if (filename.endsWith("layout-picker.tsx")) source += "\nexport { matchesFilter };";
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const localRequire = (id) => {
     if (!id.startsWith(".") && !id.startsWith("@/")) return require(id);
@@ -41,7 +42,7 @@ const command = (history, type, values = {}) => reduce(history, { type, ...value
 const start = () => command(editor.initialHistoryState, "set-document-mode", { mode: "carousel" });
 const story = () => command(start(), "apply-carousel-template", { templateId: "editorial-story" });
 const photo = (id) => ({ id, src: `blob:${id}`, displayMode: "fill", positionX: 0.5, positionY: 0.5, zoom: 1, rotation: 0, flipX: false, flipY: false });
-const newCompositionIds = new Set(["margin-cover", "feature-column", "number-note", "checklist", "step-note", "quiet-quote", "gallery-caption", "wide-screen", "portrait-label", "snapshot-note", "detail-pair", "end-card"]);
+const newCompositionIds = new Set(["year-poster", "season-pair", "big-word", "wish-card", "year-board", "margin-cover", "feature-column", "number-note", "checklist", "step-note", "quiet-quote", "gallery-caption", "wide-screen", "portrait-label", "snapshot-note", "detail-pair", "end-card"]);
 
 test("content library has unique IDs, valid discovery tags, counts, geometry, and references", () => {
   const { CANVAS_FORMATS } = load(path.join(root, "types/editor.ts"));
@@ -51,7 +52,7 @@ test("content library has unique IDs, valid discovery tags, counts, geometry, an
   [layouts, definitions.CAROUSEL_STORY_LAYOUTS, definitions.CAROUSEL_STORY_TEMPLATES, CAROUSEL_THEMES, CAROUSEL_SLIDE_PRESETS].forEach(unique);
   for (const layout of layouts) {
     assert.equal(layout.photoCount, layout.cells.length, layout.id);
-    for (const category of layout.categories ?? []) assert.ok(["Featured", "Hero", "Grid", "Editorial", "Creative"].includes(category));
+    for (const category of layout.categories ?? []) assert.ok(["Featured", "Instagram", "New Year", "Hero", "Grid", "Editorial", "Creative"].includes(category));
     for (const cell of layout.cells) {
       assert.ok([cell.x, cell.y, cell.width, cell.height].every(Number.isFinite), layout.id);
       assert.ok(cell.x >= 0 && cell.y >= 0 && cell.width > 0 && cell.height > 0, layout.id);
@@ -66,7 +67,7 @@ test("content library has unique IDs, valid discovery tags, counts, geometry, an
   for (const template of definitions.CAROUSEL_STORY_TEMPLATES) {
     unique(template.slides);
     assert.ok(!template.themeId || CAROUSEL_THEMES.some((theme) => theme.id === template.themeId));
-    assert.ok(["Travel / Journey", "Photography", "Creator", "Story / Narrative", "List / Tips", "Minimal"].includes(template.category));
+    assert.ok(["New Year", "Travel / Journey", "Photography", "Creator", "Story / Narrative", "List / Tips", "Minimal"].includes(template.category));
     for (const category of template.relatedCategories ?? []) assert.ok(["Travel / Journey", "Photography", "Creator", "Story / Narrative", "List / Tips", "Minimal"].includes(category));
     for (const preset of [...template.slides, template.overflowSlide]) assert.ok(definitions.getCarouselStoryLayout(preset.layoutId));
   }
@@ -89,7 +90,38 @@ test("new Collage layouts stay inside every format including rotated frames, wit
       assert.ok(Math.min(cell.width * format.width, cell.height * format.height) - 20 > 100, `${layout.id}/${format.id}: usable photo bounds`);
     }
   }
-  assert.deepEqual([...new Set(additions.map((layout) => layout.photoCount))].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 12]);
+  assert.deepEqual([...new Set(additions.map((layout) => layout.photoCount))].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+});
+
+test("New Year cards retain edited captions and restore the original background", () => {
+  const { newYearCards, switchCaptions, cardStyle } = load(path.join(root, "types/new-year.ts"));
+  const { matchesFilter } = load(path.join(root, "components/create/layout-picker.tsx"));
+  assert.deepEqual(COLLAGE_LAYOUTS.filter(item => matchesFilter(item, "New Year")), newYearCards);
+  const base = { backgroundType: "image", backgroundColor: "#abcdef", backgroundImage: { src: "blob:test" } };
+  for (const card of newYearCards) {
+    const layers = switchCaptions([], card, 20);
+    assert.equal(layers.length, card.captions.length);
+    assert.ok(layers.every(item => item.textBox && item.layerOrder >= 20 && item.y + item.height <= 1));
+    assert.deepEqual(switchCaptions(layers, undefined, 0), []);
+    layers[0].text = "Our own greeting";
+    assert.deepEqual(switchCaptions(layers, undefined, 0), [layers[0]]);
+    const style = cardStyle(base, undefined, card);
+    assert.equal(style.backgroundColor, card.paper);
+    assert.deepEqual(cardStyle(style, card, undefined), base);
+  }
+});
+
+test("Instagram layouts cover every count and new collages place the first twelve photos in order", () => {
+  const collection = COLLAGE_LAYOUTS.filter(layout => layout.categories?.includes("Instagram"));
+  for (let count = 1; count <= 13; count++) {
+    const visible = Math.min(count, 12);
+    assert.ok(collection.some(layout => layout.photoCount === visible), String(count));
+    const sources = new Map(Array.from({ length: count }, (_, i) => ["blob:" + i, new Blob(["img"])]));
+    const { present } = editor.restoreSession({ project: { tool: "collage" }, sources });
+    assert.equal(resolveCreativeLayout(present.selectedLayoutId).cells.length, visible);
+    assert.deepEqual(present.photos.map(photo => photo.src), [...sources.keys()]);
+    assert.deepEqual(Object.values(present.slotAssignments), present.photos.slice(0, visible).map(photo => photo.id));
+  }
 });
 
 test("new stories keep copy in reserved regions and render in every format without losing overflow photos", () => {
@@ -97,7 +129,7 @@ test("new stories keep copy in reserved regions and render in every format witho
   const { CarouselSlideArtwork } = load(path.join(root, "components/create/carousel-slide-artwork.tsx"));
   const { wrapCarouselText } = load(path.join(root, "components/create/carousel-text-layout.ts"));
   const ids = new Set(["one-clear-idea", "field-weekend", "working-notes", "collected-days", "small-shift", "change-study", "three-good-practices", "portrait-essay"]);
-  for (const template of definitions.CAROUSEL_STORY_TEMPLATES.filter((item) => ids.has(item.id))) {
+  for (const template of definitions.CAROUSEL_STORY_TEMPLATES.filter((item) => ids.has(item.id) || item.category === "New Year")) {
     let initial = command(start(), "commit", { update: (state) => ({ ...state, photos: Array.from({ length: 40 }, (_, index) => photo(`p-${index}`)) }) });
     const applied = command(initial, "apply-carousel-template", { templateId: template.id });
     assert.equal(applied.carousel.slides.flatMap((slide) => slide.photos).length, 40);
@@ -512,5 +544,101 @@ test("shared background controls expose image sizing, position, opacity, replace
     assert.match(markup, /aria-label="Choose canvas background image"/);
     assert.match(markup, /aria-label="Background type"/);
     assert.match(markup, /value="100"/);
+  }
+});
+
+test("profile grid covers the selected dimensions, pans and zooms inside the image", () => {
+  const { gridCrop } = load(path.join(root, "components/tools/geometry.ts"));
+  const grid = { rows: 3, height: 1080, x: 50, y: 50, zoom: 100 };
+  assert.deepEqual(gridCrop(800, 400, grid), [200, 0, 400, 400]);
+  assert.deepEqual(gridCrop(800, 400, { ...grid, zoom: 200, x: 100, y: 0 }), [600, 0, 200, 200]);
+  for (const height of [1080, 1350, 1440]) for (const rows of [1, 2, 3, 4]) {
+    const [x, y, w, h] = gridCrop(333, 479, { ...grid, height, rows });
+    assert.ok(x >= -1e-8 && y >= -1e-8 && x+w <= 333.001 && y+h <= 479.001);
+    assert.ok(Math.abs(w/h - 3240/(height*rows)) < 1e-8);
+  }
+});
+
+test("profile simulation centre-crops each tile without stretching the export", () => {
+  const { profileTile } = load(path.join(root, "components/tools/geometry.ts"));
+  assert.deepEqual(profileTile(1080, 1080, 1440), [135, 0, 810, 1080]);
+  assert.deepEqual(profileTile(1080, 1440, 1080), [0, 180, 1080, 1080]);
+  assert.deepEqual(profileTile(540, 675, 1350), [0, 0, 540, 675]);
+});
+
+test("dragging the grid follows the pointer, clamps at edges and respects locked axes", () => {
+  const { panGrid } = load(path.join(root, "components/tools/geometry.ts"));
+  assert.equal(panGrid(50, 0.25, 800, 400), 25);
+  assert.equal(panGrid(50, -0.25, 600, 400), 100);
+  assert.equal(panGrid(50, 3, 401, 400), 0);
+  assert.equal(panGrid(50, -3, 401, 400), 100);
+  assert.equal(panGrid(65, 1, 400, 400), 65);
+});
+
+test("tiles start at bottom right and the ZIP contains each numbered slide in order", async () => {
+  const { tilePosition } = load(path.join(root, "components/tools/geometry.ts"));
+  assert.deepEqual(Array.from({length:6},(_,i)=>tilePosition(i,2)), [[2,1],[1,1],[0,1],[2,0],[1,0],[0,0]]);
+  const { createZipExport, getCarouselSlideFilename } = load(path.join(root, "components/create/export-service.ts"));
+  const entries = [0,1,2].map(index => ({filename:getCarouselSlideFilename(index,"png"),blob:new Blob(["photo"+index])}));
+  const zip = Buffer.from(await (await createZipExport(entries)).arrayBuffer());
+  let offset = 0;
+  for (const [index, item] of entries.entries()) {
+    assert.equal(zip.readUInt32LE(offset),0x04034b50);
+    const length = zip.readUInt16LE(offset+26);
+    const size = zip.readUInt32LE(offset+18);
+    const start = offset+30+length;
+    assert.match(item.filename, new RegExp("slide-0"+(index+1)+"-"));
+    assert.equal(zip.toString("utf8",offset+30,start),item.filename);
+    assert.equal(zip.toString("utf8",start,start+size),"photo"+index);
+    offset = start+size;
+  }
+  assert.equal(zip.readUInt32LE(offset),0x02014b50);
+});
+
+test("drafts reuse each source once and restore fresh URLs without rewriting captions", () => {
+  const {pack,unpack,project} = load(path.join(root,"components/tools/projects.ts"));
+  const state = {photos:[{src:"blob:old"}],background:{src:"blob:old"},caption:"blob:old"};
+  const base = project("collage",[]);
+  const draft = pack(base,state,new Map([["blob:old",new Blob(["picture"])]]));
+  assert.equal(draft.files.length,1);
+  const recovered = unpack(draft.data,["blob:new"]);
+  assert.equal(recovered.photos[0].src,"blob:new");
+  assert.equal(recovered.background.src,"blob:new");
+  assert.equal(recovered.caption,"blob:old");
+  assert.throws(()=>unpack(draft.data,[]),/Incomplete/);
+  assert.throws(()=>pack(base,state,new Map()),/Missing/);
+});
+
+test("unsupported and oversized selections fail before decoding",async()=>{
+  const {checkImage}=load(path.join(root,"components/tools/projects.ts"));
+  await assert.rejects(checkImage({type:"image/gif",size:120}),/JPG/);
+  await assert.rejects(checkImage({type:"image/png",size:30000001}),/30 MB/);
+});
+
+test("template selection uses uploaded photos once, preserves the theme, and restores edits", () => {
+  const { project, pack } = load(path.join(root, "components/tools/projects.ts"));
+  const file = new Blob(["photo"]);
+  const sources = new Map([["blob:first", file]]);
+  const session = { project: { ...project("carousel",[file]), templateId:"field-weekend" }, sources };
+  const state = editor.restoreSession(session);
+  assert.equal(state.carousel.templateId, "field-weekend");
+  assert.equal(state.carousel.themeId, "sage");
+  assert.equal(state.carousel.slides.length, 6);
+  assert.deepEqual(state.carousel.slides.flatMap(slide=>slide.photos.map(photo=>photo.src)), ["blob:first"]);
+  assert.equal(state.carouselDocumentPast.length, 0);
+  state.carousel.slides[0].storyText[0].text = "My weekend";
+  const draft = pack(session.project, {documentMode:"carousel",carousel:state.carousel,collage:state.collageTimeline.present}, sources);
+  const resumed = editor.restoreSession({project:draft,sources:new Map([["blob:new",file]])});
+  assert.equal(resumed.present.storyText[0].text, "My weekend");
+  assert.equal(resumed.present.photos[0].src, "blob:new");
+  assert.equal(editor.restoreSession({...session,project:{...session.project,templateId:"plain"}}).carousel.slides.length, 2);
+});
+
+test("all template launches preserve ten photos in order within the carousel limit", () => {
+  const sources = new Map(Array.from({length:10},(_,i)=>["blob:"+i,new Blob(["img"])]));
+  for (const template of definitions.CAROUSEL_STORY_TEMPLATES) {
+    const {carousel} = editor.restoreSession({project:{templateId:template.id,tool:"carousel"},sources});
+    assert.ok(carousel.slides.length<=10 && carousel.slides.length>=2,template.id);
+    assert.deepEqual(carousel.slides.flatMap(slide=>slide.photos.map(photo=>photo.src)), [...sources.keys()],template.id);
   }
 });

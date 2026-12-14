@@ -2,6 +2,17 @@ import { COLLAGE_LAYOUTS, type LayoutDefinition } from "@/types/editor";
 
 // Carousel reserves space for copy. Keep these out of Collage's layout catalog.
 export const CAROUSEL_COMPOSITION_LAYOUTS: LayoutDefinition[] = [
+  { id: "carousel-year-poster", name: "Year poster", photoCount: 1,
+    cells: [{ x: 0.05, y: 0.42, width: 0.9, height: 0.53 }] },
+  { id: "carousel-season-pair", name: "Season pair", photoCount: 2,
+    cells: [{ x: 0.05, y: 0.24, width: 0.45, height: 0.52 }, { x: 0.5, y: 0.24, width: 0.45, height: 0.52 }] },
+  { id: "carousel-big-word", name: "Big word", photoCount: 1,
+    cells: [{ x: 0.48, y: 0.05, width: 0.47, height: 0.9 }] },
+  { id: "carousel-wish-card", name: "Greeting", photoCount: 1,
+    cells: [{ x: 0.05, y: 0.05, width: 0.9, height: 0.58 }] },
+  { id: "carousel-year-board", name: "Vision board", photoCount: 3,
+    cells: [{ x: 0.05, y: 0.3, width: 0.52, height: 0.65 }, { x: 0.57, y: 0.3, width: 0.38, height: 0.32 },
+      { x: 0.57, y: 0.62, width: 0.38, height: 0.33 }] },
   { id: "carousel-feature-column", name: "Feature column", photoCount: 1,
     cells: [{ x: 0.52, y: 0.08, width: 0.42, height: 0.84 }] },
   { id: "carousel-step-note", name: "Step with evidence", photoCount: 1,

@@ -37,7 +37,7 @@ export const PhotoToolbar = forwardRef<PhotoToolbarHandle>(function PhotoToolbar
           );
         }
       } catch (error) {
-        console.error("Failed to add photos:", error);
+        window.alert(error instanceof Error ? error.message : "Could not open these photos. Try a smaller JPEG.");
       } finally {
         // Allows selecting the same file again.
         e.target.value = "";

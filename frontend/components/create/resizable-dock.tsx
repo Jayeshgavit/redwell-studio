@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { EDITOR_TOOLS, type EditorTool } from "@/types/editor";
+import { IconLayoutSidebarLeftCollapse, IconX } from "@tabler/icons-react";
 import { ContextPanel } from "./context-panel";
 
 export interface DockPanelContent {
@@ -17,8 +18,6 @@ interface ResizableDockProps {
   activePanelId: EditorTool;
   width: number | null;
   onWidthChange: (width: number) => void;
-  onSelectPanel: (panelId: EditorTool) => void;
-  onClosePanel: (panelId: EditorTool) => void;
   onCollapse?: () => void;
   onDockPanel: (panelId: EditorTool) => void;
 }
@@ -44,8 +43,6 @@ export function ResizableDock({
   activePanelId,
   width,
   onWidthChange,
-  onSelectPanel,
-  onClosePanel,
   onCollapse,
   onDockPanel,
 }: ResizableDockProps) {
@@ -69,7 +66,7 @@ export function ResizableDock({
 
   useEffect(() => {
     if (focusedChrome) document.getElementById(`dock-tab-${activePanelId}`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [activePanelId, focusedChrome, openPanelIds]);
+  }, [activePanelId, focusedChrome]);
 
   useEffect(() => {
     const clampToViewport = () => {
@@ -97,7 +94,7 @@ export function ResizableDock({
     const drag = resizeDragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     const nextWidth = resolveWidth(
-      drag.startWidth + drag.startX - event.clientX,
+      drag.startWidth + event.clientX - drag.startX,
       window.innerWidth
     );
     if (!compact) {
@@ -132,7 +129,7 @@ export function ResizableDock({
   const handleResizeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    const direction = event.key === "ArrowLeft" ? 1 : -1;
+    const direction = event.key === "ArrowRight" ? 1 : -1;
     onWidthChange(resolveWidth(resolveWidth(width, window.innerWidth) + direction * 16, window.innerWidth));
   };
 
@@ -151,13 +148,12 @@ export function ResizableDock({
   };
 
   const dockStyle = { "--dock-width": `${displayedWidth}px` } as CSSProperties;
-  const tabColumns = { gridTemplateColumns: "repeat(auto-fit, minmax(4.25rem, 1fr))" };
 
   return (
     <aside
-      id="redwell-right-dock"
+      id="redwell-tool-dock"
       data-compact={compact}
-      aria-label="Right workspace dock"
+      aria-label="Tool settings"
       aria-hidden={!isOpen}
       onDragOver={handleDragOver}
       onDragLeave={(event) => {
@@ -166,18 +162,19 @@ export function ResizableDock({
         }
       }}
       onDrop={handleDrop}
-      className={`${isOpen ? "flex" : "hidden"} editor-dock relative min-h-0 ${focusedChrome ? "max-h-[34dvh] sm:max-h-[44dvh]" : "max-h-[44dvh]"} w-full shrink-0 flex-col overflow-hidden border-t border-brand-border bg-brand-surface md:h-full md:max-h-none md:w-[var(--dock-width)] md:max-w-[min(48vw,520px)] md:border-l md:border-t-0 ${isDropTarget ? "ring-2 ring-inset ring-redwell-500" : ""} ${isResizing ? "select-none" : ""}`}
+      className={`${isOpen ? "flex" : "hidden"} editor-dock md:order-first relative min-h-0 ${focusedChrome ? "max-h-[34dvh] sm:max-h-[44dvh]" : "max-h-[44dvh]"} w-full shrink-0 flex-col overflow-hidden border-t border-brand-border bg-brand-surface md:h-full md:max-h-none md:w-[var(--dock-width)] md:max-w-[min(48vw,520px)] md:border-r md:border-t-0 ${isDropTarget ? "ring-2 ring-inset ring-redwell-500" : ""} ${isResizing ? "select-none" : ""}`}
       style={dockStyle}
     >
+      {/* biome-ignore lint/a11y/useSemanticElements: This is a focusable, draggable window splitter. */}
       <div
         role="separator"
-        aria-label="Resize right dock"
+        aria-label="Resize tool panel"
         aria-orientation="vertical"
         aria-valuemin={compact ? MIN_CAROUSEL_DOCK_WIDTH : MIN_DOCK_WIDTH}
         aria-valuemax={getMaxDockWidth(viewportWidth, compact, activePanelId)}
         aria-valuenow={Math.round(displayedWidth)}
         aria-valuetext={`${Math.round(displayedWidth)} pixels wide`}
-        aria-controls="redwell-right-dock"
+        aria-controls="redwell-tool-dock"
         tabIndex={0}
         onPointerDown={beginResize}
         onPointerMove={resize}
@@ -186,7 +183,7 @@ export function ResizableDock({
         onLostPointerCapture={endResize}
         onKeyDown={handleResizeKeyDown}
         title="Drag to resize the dock"
-        className="group absolute inset-y-0 left-0 z-20 hidden w-2 touch-none cursor-col-resize items-center justify-center bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-redwell-600 md:flex"
+        className="group absolute inset-y-0 right-0 z-20 hidden w-2 touch-none cursor-col-resize items-center justify-center bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-redwell-600 md:flex"
       >
         <span className="h-10 w-px rounded-full bg-brand-border transition-colors group-hover:bg-redwell-500 group-focus-visible:bg-redwell-600" />
       </div>
@@ -197,59 +194,15 @@ export function ResizableDock({
         </div>
       )}
 
-      <div className="flex shrink-0 items-start gap-2 border-b border-brand-border bg-brand-paper px-2 py-2 md:pl-3">
-        <nav
-          role="tablist"
-          aria-label="Docked editor panels"
-          className={focusedChrome ? "flex min-w-0 flex-1 gap-1 overflow-x-auto" : "grid min-w-0 flex-1 gap-1"}
-          style={focusedChrome ? undefined : tabColumns}
-        >
-          {openPanelIds.map((panelId) => {
-            const tool = EDITOR_TOOLS.find((item) => item.id === panelId);
-            if (!tool) return null;
-            const isActive = panelId === activePanelId;
-
-            return (
-              <button
-                key={panelId}
-                id={`dock-tab-${panelId}`}
-                type="button"
-                role="tab"
-                tabIndex={focusedChrome && !isActive ? -1 : 0}
-                aria-selected={isActive}
-                aria-controls={`dock-panel-${panelId}`}
-                onClick={() => onSelectPanel(panelId)}
-                onKeyDown={(event) => {
-                  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-                  event.preventDefault();
-                  const currentIndex = openPanelIds.indexOf(panelId);
-                  const nextIndex = event.key === "Home"
-                    ? 0
-                    : event.key === "End"
-                      ? openPanelIds.length - 1
-                      : (currentIndex + (event.key === "ArrowRight" ? 1 : -1) + openPanelIds.length) % openPanelIds.length;
-                  const nextPanelId = openPanelIds[nextIndex];
-                  onSelectPanel(nextPanelId);
-                  document.getElementById(`dock-tab-${nextPanelId}`)?.focus();
-                }}
-                className={`flex min-h-9 min-w-0 ${focusedChrome ? "shrink-0 px-3" : "px-1.5"} items-center justify-center gap-1 rounded-md text-xs font-medium whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-redwell-500 ${isActive ? "bg-brand-accent-soft text-redwell-700" : "text-brand-muted hover:bg-brand-neutral hover:text-brand-ink"}`}
-              >
-                {!focusedChrome && <span aria-hidden="true">{tool.icon}</span>}
-                <span className="truncate">{tool.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-        <button
-          type="button"
-          onClick={() => onClosePanel(activePanelId)}
-          aria-label={`Close ${activeTool.label} panel`}
-          title={`Close ${activeTool.label}`}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-lg text-brand-muted hover:bg-brand-neutral hover:text-brand-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-redwell-500"
-        >
-          ×
+      <div className="studio-panel-heading">
+        <h2>{activeTool.label}</h2>
+        <button type="button" aria-label="Collapse tool dock" title="Hide panel" onClick={() => {
+          onCollapse?.();
+          document.getElementById(`dock-tab-${activePanelId}`)?.focus();
+        }}>
+          <IconLayoutSidebarLeftCollapse className="hidden md:block" size={18} />
+          <IconX className="md:hidden" size={18} />
         </button>
-        {onCollapse && <button type="button" onClick={onCollapse} aria-label="Collapse tool dock" title="Collapse tool dock · reopen from the tool rail" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-brand-muted hover:bg-brand-neutral hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-redwell-500">→</button>}
       </div>
 
       {activeTool && (
@@ -282,7 +235,7 @@ function getMaxDockWidth(viewportWidth: number, compact = false, panelId?: Edito
 }
 
 function getAutoDockWidth(viewportWidth: number, panelId: EditorTool) {
-  if (viewportWidth < 1440) return 360;
+  if (viewportWidth < 1440) return 312;
   const hasCardGrid = panelId === "photos" || panelId === "layouts" || panelId === "elements";
   return Math.floor(viewportWidth * (hasCardGrid ? 0.24 : 0.2));
 }

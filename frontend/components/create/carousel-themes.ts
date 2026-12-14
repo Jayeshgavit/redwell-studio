@@ -22,6 +22,9 @@ export const CAROUSEL_THEMES: CarouselTheme[] = [
   { id: "blueprint", name: "Blueprint", description: "Cool paper · precise sans", paper: "#eef0f4", ink: "#203451", muted: "#526177", accent: "#2455a4", inverse: "#ffffff", headingFont: "sans", headingWeight: 600, spacing: 16 },
   { id: "sage", name: "Sage", description: "Soft sage · quiet gallery", paper: "#e4ebe3", ink: "#293b32", muted: "#526558", accent: "#42634c", inverse: "#f7faf4", headingFont: "serif", headingWeight: 500, spacing: 20 },
   { id: "clay", name: "Clay", description: "Terracotta paper · personal notes", paper: "#efe0d6", ink: "#4c2e29", muted: "#71534a", accent: "#9b4134", inverse: "#fff7f0", headingFont: "serif", headingWeight: 500, spacing: 18 },
+  { id: "midnight", name: "Midnight", description: "Night blue · champagne lettering", paper: "#f7eedc", ink: "#101c32", muted: "#485261", accent: "#794921", inverse: "#ffe7b6", headingFont: "serif", headingWeight: 500, spacing: 12 },
+  { id: "cherry", name: "Cherry", description: "Oxblood · soft pink", paper: "#f8e9e3", ink: "#752239", muted: "#643b43", accent: "#9a2947", inverse: "#ffede1", headingFont: "serif", headingWeight: 500, spacing: 14 },
+  { id: "cobalt", name: "Cobalt", description: "Deep blue · bold sans", paper: "#f2f1e9", ink: "#163ca4", muted: "#35446c", accent: "#143791", inverse: "#fff5bb", headingFont: "sans", headingWeight: 700, spacing: 10 },
 ];
 
 export function getCarouselTheme(id?: string | null) {

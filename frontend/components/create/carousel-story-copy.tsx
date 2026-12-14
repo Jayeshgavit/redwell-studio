@@ -70,11 +70,10 @@ export function CarouselStoryCopy({
       </header>
 
       {items.length > 0 ? (
-        <div className="space-y-1.5" role="list" aria-label={isCollage ? "Text blocks on this collage" : "Text blocks on this slide"}>
+        <ul className="space-y-1.5" aria-label={isCollage ? "Text blocks on this collage" : "Text blocks on this slide"}>
           {items.map((item) => (
-            <div
+            <li
               key={item.id}
-              role="listitem"
               className={selectedItemId === item.id
                 ? "flex min-w-0 items-center gap-2 rounded-md border border-brand-accent/40 bg-brand-accent-soft px-2 py-1.5"
                 : "flex min-w-0 items-center gap-2 rounded-md border border-brand-border bg-brand-surface px-2 py-1.5"}
@@ -104,9 +103,9 @@ export function CarouselStoryCopy({
               >
                 ×
               </button>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
         <p className="rounded-md bg-brand-paper px-3 py-2 text-xs leading-relaxed text-brand-muted">
           {isCollage ? "Add a headline, caption, date, or label. Select text to edit it; drag it on the canvas to place it." : "This slide has no copy yet. Add a text field to begin."}
@@ -148,7 +147,7 @@ export function CarouselStoryCopy({
             <input
               type="range"
               min="12"
-              max="140"
+              max={selectedItem.role === "title" ? 280 : 140}
               step="1"
               value={selectedItem.fontSize}
               onPointerDown={onBeginTransaction}
@@ -203,7 +202,7 @@ export function CarouselStoryCopy({
 
           <div>
             <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-brand-muted">Alignment</span>
-            <div className="flex gap-1" role="group" aria-label="Text alignment">
+            <fieldset className="flex gap-1" aria-label="Text alignment">
               {(["left", "center", "right"] as const).map((alignment) => (
                 <button
                   key={alignment}
@@ -217,7 +216,7 @@ export function CarouselStoryCopy({
                   {alignment}
                 </button>
               ))}
-            </div>
+            </fieldset>
           </div>
 
           <div>
